@@ -10,6 +10,7 @@ import {
   wikiImportHref,
   wikiReviewsHref,
   apiSpaceReviewsPath,
+  apiPageGraphPath,
   apiPageReleasePath,
   apiPagePreviewPath,
   apiPageRawPath,
@@ -173,6 +174,12 @@ describe('mediaHref', () => {
 describe('Graph-URLs (Phase 3b)', () => {
   it('wikiGraphHref kodiert den Space', () => {
     expect(wikiGraphHref('demo/sub')).toBe('/wiki/demo%2Fsub/graph')
+  })
+  it('wikiGraphHref opens on a page', () => {
+    expect(wikiGraphHref('demo', NASTY_ID)).toBe('/wiki/demo/graph?page=path%3Ademo%2Fa%2Fb.md')
+  })
+  it('apiPageGraphPath encodes the page', () => {
+    expect(apiPageGraphPath(NASTY_ID, 2)).toBe('/api/pages/path%3Ademo%2Fa%2Fb.md/graph?depth=2')
   })
   it('apiSpaceGraphPath kodiert den Space', () => {
     expect(apiSpaceGraphPath('demo/sub')).toBe('/api/spaces/demo%2Fsub/graph')

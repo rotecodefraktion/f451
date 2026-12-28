@@ -187,25 +187,3 @@
    vor dem Umbau hielt, ist entfernt (Schalter `<html data-altlasten="weg">`,
    s. Kopf von `40-schaltflaeche.css`). Umschalter und Reiter tragen damit die
    zugesicherte Zielgroesse von 44 px. */
-
-/* =========================================================================
-   Offene Abhaengigkeit: `.etoggle` (Kantenfilter der Graph-Ansicht)
-
-   Laut Schnitt-Tabelle wird `.etoggle` eine Variante der Statusmarke
-   (`.chip`). Hier steht dazu bewusst KEINE Regel:
-
-   1. `.chip` entsteht parallel in `42-marke.css` (Teilschritt D). In eine
-      fremde Datei zu schreiben wuerde den Parallelbetrieb brechen.
-   2. `.etoggle` wird heute vollstaendig in `app/graph.css` definiert, und
-      `graph.css` wird in `app/layout.tsx` NACH `globals.css` geladen. Jede
-      Regel, die hier stuende, waere bis zum Umbau der Graph-Ansicht (H5)
-      wirkungslos — also genau die Art toter Regel, die dieser Umbau
-      beseitigt.
-
-   Was uebrig bleibt, gehoert aber in diesen Baustein und sei hier notiert:
-   `graph-view.tsx:253` markiert den Zustand ebenfalls DOPPELT — Klasse
-   `off` UND `aria-pressed`. Das ist derselbe Fehler wie im Editor-Umschalter,
-   nur bisher ohne Schaden, weil nur eine Regel darum streitet. Beim Umbau
-   der Graph-Ansicht (H5) faellt die Klasse `off` weg; der Zustand kommt dann
-   aus `[aria-pressed='false']`, so wie bei `.segmented` hier.
-   ========================================================================= */

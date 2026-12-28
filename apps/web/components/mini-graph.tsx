@@ -1,58 +1,115 @@
 'use client'
 
 import Link from 'next/link'
-import { MINI_VIEW, truncateTitle, type MiniGraphModel } from '../lib/graph/mini'
+import { useRouter } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
+import { miniGraphModel, type MiniDepth, type MiniGraphModel } from '../lib/graph/mini'
+import { defaultColorBy, groupNodes } from '../lib/graph/model'
+import { createGraphRenderer, type GraphRenderer } from '../lib/graph/renderer'
+import type { GraphFolder, GraphResponse } from '../lib/graph/types'
 import { useT } from '../lib/i18n/provider'
-import { wikiPageHref } from '../lib/urls'
+import { apiPageGraphPath, wikiGraphHref, wikiPageHref } from '../lib/urls'
+
+const DEPTHS: readonly MiniDepth[] = [1, 2]
 
 export interface MiniGraphProps {
+  /** Neighbours at depth 1; depth 2 is fetched when it is asked for. */
   model: MiniGraphModel
+  /** Folder groups of the space, for the same colours as in the large graph. */
+  folders: GraphFolder[]
+  pageId: string
   space: string
 }
 
-/** Mini-Graph „Verknüpfte Seiten" (Mockup leseansicht.html): Zentrum als
- *  Akzent-Pill, Nachbarn als neutrale Kreise mit Speichen — statisch, ohne
- *  Kantentyp-/Status-Codierung (bewusst; die volle Semantik hat die
- *  Graph-Ansicht). Nachbarn verlinken auf ihre Leseansicht.
+/**
+ * "Linked pages" of the info rail as a small graph (#98), drawn by the same
+ * renderer as the large one. It brings the section's heading along, because
+ * the depth switch sits beside it. The nodes are links to their pages.
+ * On the phone `66-telefon.css` hides graph and switch; the list of linked
+ * pages takes over.
  *
- *  Container-Klasse bewusst `.mini-graph`, nicht `.graph` wie im Mockup: das
- *  Mockup-Markup benennt den Container schlicht `.graph`, das kollidiert
- *  aber mit der gleichnamigen globalen Regel für den Vollbild-Graph-Container
- *  (`.graph { position:absolute; inset:0; … }`, `app/graph.css`) — hier in
- *  der Rail hätte das den Mini-Graph absolut über die ganze Spalte gelegt
- *  (Fix-Runde 1, Review-Befund Critical). */
-export function MiniGraph({ model, space }: MiniGraphProps) {
+ * Give it `key={pageId}`: depth and fetched data belong to one page.
+ */
+export function MiniGraph({ model, folders, pageId, space }: MiniGraphProps) {
   const { t } = useT()
-  const { center, neighbors } = model
-  const centerTitle = truncateTitle(center.title, 24)
-  const pillWidth = Math.min(200, Math.max(64, centerTitle.length * 7 + 16))
+  const router = useRouter()
+  const svgRef = useRef<SVGSVGElement>(null)
+  const rendererRef = useRef<GraphRenderer | null>(null)
+  const [depth, setDepth] = useState<MiniDepth>(1)
+  const [wide, setWide] = useState<MiniGraphModel | null>(null)
+  const [failed, setFailed] = useState(false)
+  const shown = depth === 2 && wide ? wide : model
+
+  useEffect(() => {
+    const renderer = createGraphRenderer(svgRef.current!, {
+      mini: true,
+      nodeLabel: (node) => node.title,
+      href: (node) => wikiPageHref(space, node.id),
+      onSelect: (id) => {
+        if (id !== null) router.push(wikiPageHref(space, id))
+      },
+    })
+    rendererRef.current = renderer
+    return () => {
+      renderer.destroy()
+      rendererRef.current = null
+    }
+  }, [router, space])
+
+  useEffect(() => {
+    const { colorOf } = groupNodes(defaultColorBy(folders), shown.nodes, folders)
+    rendererRef.current?.show({ nodes: shown.nodes, edges: shown.edges, center: pageId, colorOf })
+  }, [router, space, shown, folders, pageId])
+
+  useEffect(() => {
+    if (depth !== 2 || wide) return
+    const controller = new AbortController()
+    fetch(apiPageGraphPath(pageId, 2), { credentials: 'same-origin', signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`graph: ${res.status}`)
+        return (await res.json()) as GraphResponse
+      })
+      .then((graph) => setWide(miniGraphModel(graph, pageId, 2) ?? model))
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setFailed(true)
+        setDepth(1)
+      })
+    return () => controller.abort()
+  }, [depth, wide, model, pageId])
+
   return (
-    <div className="card mini-graph">
-      {/* role="group" statt "img": das SVG enthält fokussierbare Nachbar-Links
-          (next/link); "img" erklärt den Inhalt für AT als flaches Bild und
-          entfernt die Kind-Links aus dem Accessibility-Baum. "group" erlaubt
-          interaktive Nachkommen und behält das beschreibende Label. */}
-      <svg viewBox={`0 0 ${MINI_VIEW.width} ${MINI_VIEW.height}`} role="group" aria-label={t('graph.mini.ariaLabel')}>
-        <g>
-          {neighbors.map((n) => (
-            <line key={`l-${n.id}`} x1={MINI_VIEW.cx} y1={MINI_VIEW.cy} x2={n.x} y2={n.y} stroke="var(--color-border-strong)" strokeWidth={1.4} />
+    <>
+      <div className="mini-graph-head">
+        <h4>{t('read.rail.relatedPages')}</h4>
+        <div className="segmented mini-graph-depth" role="group" aria-label={t('graph.mini.depth')}>
+          {DEPTHS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={depth === value}
+              aria-label={`${t('graph.mini.depth')} ${value}`}
+              onClick={() => {
+                setFailed(false)
+                setDepth(value)
+              }}
+            >
+              {value}
+            </button>
           ))}
-          <rect x={MINI_VIEW.cx - pillWidth / 2} y={MINI_VIEW.cy - 12} width={pillWidth} height={24} rx={12} fill="var(--color-accent)" />
-          <text x={MINI_VIEW.cx} y={MINI_VIEW.cy + 4} textAnchor="middle" fontSize={11} fontWeight={700} fill="var(--color-accent-contrast)">
-            {centerTitle}
-          </text>
-          {neighbors.map((n) => (
-            <Link key={n.id} href={wikiPageHref(space, n.id)}>
-              <g>
-                <circle cx={n.x} cy={n.y} r={9} fill="var(--color-bg)" stroke="var(--color-border-strong)" strokeWidth={1.4} />
-                <text x={n.x} y={n.y + 20} textAnchor="middle" fontSize={10} fill="var(--color-text-muted)">
-                  {n.title.length > 14 ? `${n.title.slice(0, 13)}…` : n.title}
-                </text>
-              </g>
-            </Link>
-          ))}
-        </g>
-      </svg>
-    </div>
+        </div>
+      </div>
+      <div className="mini-graph">
+        {/* `group`, not `img`: the nodes in it are links. */}
+        <svg ref={svgRef} role="group" aria-label={t('graph.mini.ariaLabel')} />
+        {shown.more > 0 ? <p className="graph-hint">{t('graph.mini.more', { count: shown.more })}</p> : null}
+        <p className="graph-hint" role="status" hidden={!failed}>
+          {failed ? t('graph.mini.failed') : ''}
+        </p>
+        <Link className="btn" href={wikiGraphHref(space, pageId)}>
+          {t('graph.mini.open')}
+        </Link>
+      </div>
+    </>
   )
 }

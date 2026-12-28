@@ -111,10 +111,18 @@ export function wikiReportHref(space: string): string {
   return `${wikiSpaceHref(space)}/report`
 }
 
-/** Href der Graph-Ansicht eines Space (Phase 3b),
- *  z. B. `wikiGraphHref('demo')` → `/wiki/demo/graph`. */
-export function wikiGraphHref(space: string): string {
-  return `${wikiSpaceHref(space)}/graph`
+/** Href of a space's graph view; with `pageId` it opens on that page's
+ *  neighbourhood (#98), e.g. `wikiGraphHref('demo', 'path:a/b.md')` →
+ *  `/wiki/demo/graph?page=path%3Aa%2Fb.md`. */
+export function wikiGraphHref(space: string, pageId?: string): string {
+  const base = `${wikiSpaceHref(space)}/graph`
+  return pageId ? `${base}?page=${encodeURIComponent(pageId)}` : base
+}
+
+/** API path of a page's neighbourhood, e.g.
+ *  `apiPageGraphPath('home', 2)` → `/api/pages/home/graph?depth=2`. */
+export function apiPageGraphPath(pageId: string, depth: number): string {
+  return `/api/pages/${encodeURIComponent(pageId)}/graph?depth=${depth}`
 }
 
 /** API-Pfad des Space-Graphen (Phase 3b), z. B. `/api/spaces/demo/graph`. */

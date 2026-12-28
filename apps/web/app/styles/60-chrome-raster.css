@@ -424,41 +424,17 @@
   margin-inline: auto;
 }
 
-/* Graph-Vollbild-Variante (Mockup graph.html .gwrap): 60px-Minitree + Stage.
-   Redesign Phase 3 (Handoff „Graph view", Grid `58px minmax(0,1fr)`).
-
-   Eigenes ZWEI-Spalten-Raster ohne Daumenregister (die Ansicht hat weder
-   Seitenbaum noch Info-Leiste, also gäbe es dort nichts zu schalten). Beide
-   Kinder tragen deshalb wieder ihre ausgeschriebene Spalte und Zeile — sonst
-   griffe der Rückfall `.shell > *` (Spalte 3) aus dem Fünf-Spalten-Raster und
-   schöbe Minitree und Stage in eine nachgewachsene, unbemaßte Spalte. */
+/* Graph view: a single column, there is neither page tree nor info rail. The
+   children name column and row, else the fallback `.shell > *` (column 3 of the
+   five-column grid) would push them into an unsized column. */
 .shell.shell-graph {
-  grid-template-columns: 58px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   height: calc(100vh - 56px);
 }
 .shell.shell-graph > * {
-  grid-column: 2;
-  grid-row: 1;
-}
-.shell.shell-graph > .minitree {
   grid-column: 1;
   grid-row: 1;
-}
-.shell.shell-graph > .stage {
-  grid-column: 2;
-  grid-row: 1;
-}
-@media (max-width: 720px) {
-  .shell.shell-graph {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .shell.shell-graph > .minitree {
-    display: none;
-  }
-  .shell.shell-graph > .stage {
-    grid-column: 1;
-  }
 }
 
 /* ---- Seitenbaum (Chrome) ----
@@ -1016,7 +992,7 @@
 }
 /* Die einzelnen Abschnitte (ToC/Tags/Metadaten/Verknüpfte Seiten) sind im
    Handoff NICHT einzeln eingerahmt — nur der Mini-Graph unten bekommt einen
-   eigenen Rahmen (s. `.mini-graph`). `.rp` ist deshalb keine Karte, sondern
+   eigenen Rahmen (`.mini-graph svg`, 65-graph.css). `.rp` ist deshalb keine Karte, sondern
    nur Struktur (Abschnitt + Eyebrow-Titel).
 
    Der Selektor hieß `.rail .card.rp` und nahm die Karte in fünf Zeilen
@@ -1046,19 +1022,6 @@
   margin: 0 0 var(--space-3);
   font-weight: var(--weight-display);
 }
-
-/* Mini-Graph „Verknüpfte Seiten" (Mockup leseansicht.html .graph svg —
-   Klasse hier .mini-graph, weil .graph global der Vollbild-Graph-Ansicht
-   gehört, graph.css). Er ist der einzige eingerahmte Block der Info-Leiste,
-   also eine Karte: das Markup trägt `card mini-graph`, und Rahmen, Rundung,
-   Innenraum und Fläche kommen aus `43-flaeche.css` (Plan §7.2, Zeile E
-   nennt `.mini-graph` ausdrücklich). Hier bleibt nur das SVG. */
-.mini-graph svg {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
 
 /* Attribution required by the f451 License ("Based on f451 by …"),
    `components/attribution.tsx`. Quiet, but visible: at the end of the space

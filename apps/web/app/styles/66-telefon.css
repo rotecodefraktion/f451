@@ -148,7 +148,7 @@
      Both representations are always in the DOM; only CSS decides, so server
      and client render the same markup. Rows reach `--control-h` (touch
      target, #68). */
-  .rail .mini-graph {
+  .rail :is(.mini-graph, .mini-graph-depth) {
     display: none;
   }
   /* A page whose only neighbours are hierarchy or tag edges has a mini graph
@@ -187,15 +187,12 @@
     color: var(--color-text);
   }
 
-  /* Graph view: the canvas gives way to the list. The selector pair mirrors
-     `.shell.shell-graph > *` in `60-chrome-raster.css`, which would put the
-     list into a second column. */
+  /* Graph view: the canvas gives way to the list. */
   .shell.shell-graph > .stage {
     display: none;
   }
   .shell.shell-graph > .graph-phone {
     display: block;
-    grid-column: 1;
     overflow-y: auto;
     padding: var(--space-4);
   }
@@ -611,16 +608,16 @@
    `40-schaltflaeche.css`); Eingabefelder wachsen sichtbar, weil sie kein
    `::after` tragen können.
 
-   Bewusst NICHT erfasst: die Punkte der Minikarte im Graph (`.dotm`, 9 px,
-   dicht untereinander) und die SVG-Knoten der Bühne — eine 44-px-Fläche
-   überdeckte dort die Nachbarn, und welcher Punkt einen Tipp bekommt, wäre
-   Zufall. Die Graph-Ansicht ist auf dem Telefon ohnehin kein Ziel (#62).
+   Deliberately NOT covered: the SVG nodes of the graphs. A 44 px area would
+   cover the neighbours there, and which node gets a tap would be chance. They
+   have at least 28 px (`graph-hit`, `lib/graph/renderer.ts`), and zooming in
+   spreads them. On the phone the graph view is not a target anyway (#62).
    ========================================================================= */
 @media (pointer: coarse) {
-  :is(.brand-home, .search, .avatar, .crumbs a, .subbar-version, .etoggle, button.chip, a.chip) {
+  :is(.brand-home, .search, .avatar, .crumbs a, .subbar-version, button.chip, a.chip) {
     position: relative;
   }
-  :is(.brand-home, .search, .avatar, .crumbs a, .subbar-version, .etoggle, button.chip, a.chip)::after {
+  :is(.brand-home, .search, .avatar, .crumbs a, .subbar-version, button.chip, a.chip)::after {
     content: '';
     position: absolute;
     top: 50%;

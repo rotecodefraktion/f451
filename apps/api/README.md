@@ -386,6 +386,8 @@ Unbekannter oder nicht lesbarer Space → 404 (kein Existenz-Orakel).
 
 `GET /api/pages/:id/graph?depth=1..4&types=…` — Nachbarschaft einer Seite (Default-Tiefe 2), BFS in beiden Richtungen (eingehende Kanten zählen — „wer hängt von mir ab?"). Antwort-Shape, `types`- und Status-Semantik wie beim Space-Graph. Unbekannte Seite → 404.
 
+Both responses also carry `folders: [{ key, title, count }]` for the **whole space**: the first path segments shared by at least two pages (`title` = title of the page `<key>/index.md`, else the key). Only pages the caller may see in the graph count. The web app derives the folder colours from it.
+
 ### `GET /api/spaces/:space/templates` (Phase 3c Task 2)
 
 Listet die im Space verfügbaren Vorlagen (Spec §6): `_templates/*.md`-Dateien

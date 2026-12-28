@@ -32,7 +32,7 @@
    `globals.css`; sie stand damit hinter allem, und jede Baustein-Regel über
    die Graph-Ansicht war wirkungslos. Die Verlegung ist sichtneutral, weil die
    Importzeile ans ENDE der Liste geht — die zusammengefügte Reihenfolge ist
-   danach dieselbe wie vorher. Begründung und Nachweis im Kopf der Datei.
+   danach dieselbe wie vorher.
    ========================================================================= */
 
 /* Token-Ebene (erzeugt) */

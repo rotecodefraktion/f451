@@ -6,11 +6,17 @@ import { Rail } from '../../../../../components/rail'
 import { ApiError, apiFetch } from '../../../../../lib/api'
 import type { Backlink } from '../../../../../lib/backlinks'
 import { getBookmarks, type PageRef } from '../../../../../lib/bookmarks'
-import type { GraphData } from '../../../../../lib/graph/types'
+import type { GraphResponse } from '../../../../../lib/graph/types'
 import { getT } from '../../../../../lib/i18n/server.js'
 import { parseImportOffer } from '../../../../../lib/import-job'
 import { formatUpdatedAt, pageStatusLabel } from '../../../../../lib/page-view'
-import { apiImportInstancesPath, apiPageBacklinksPath, decodeRouteParam, wikiPageHref } from '../../../../../lib/urls'
+import {
+  apiImportInstancesPath,
+  apiPageBacklinksPath,
+  apiPageGraphPath,
+  decodeRouteParam,
+  wikiPageHref,
+} from '../../../../../lib/urls'
 
 interface PageProps {
   params: Promise<{ space: string; pageId: string }>
@@ -69,7 +75,7 @@ export default async function WikiPage({ params }: PageProps) {
   const { t, locale } = await getT()
 
   let data: PageData | { redirectTo: string }
-  let miniGraph: GraphData | null
+  let miniGraph: GraphResponse | null
   let metadataSchema: MetadataSchema | null
   let backlinks: Backlink[] | null
   let officeExport: boolean
@@ -79,9 +85,7 @@ export default async function WikiPage({ params }: PageProps) {
       apiFetch<PageData | { redirectTo: string }>(`/api/pages/${encodeURIComponent(pageId)}`, {
         cookie: cookieHeader,
       }),
-      apiFetch<GraphData>(`/api/pages/${encodeURIComponent(pageId)}/graph?depth=1`, { cookie: cookieHeader }).catch(
-        () => null,
-      ),
+      apiFetch<GraphResponse>(apiPageGraphPath(pageId, 1), { cookie: cookieHeader }).catch(() => null),
       apiFetch<MetadataSchema>(`/api/spaces/${encodeURIComponent(spaceId)}/metadata-schema`, {
         cookie: cookieHeader,
       }).catch(() => null),

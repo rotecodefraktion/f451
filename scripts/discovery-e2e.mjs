@@ -541,10 +541,10 @@ try {
   // === Bereich 6: Graph ====================================================
   await area(page, '06 Graph-Ansicht', async () => {
     await page.goto(`${WEB}/wiki/${SPACE}/graph`, { waitUntil: 'networkidle' })
-    const svg = page.locator('svg.graph')
-    await svg.waitFor({ state: 'visible', timeout: 20000 })
-    const nodeCount = await svg.locator('g.node').count()
-    assert(nodeCount > 0, 'svg.graph hat 0 g.node-Knoten.')
+    const svg = page.locator('svg.graph-canvas')
+    // The nodes are drawn in the browser, after the canvas has got its size.
+    await svg.locator('.graph-node').first().waitFor({ state: 'visible', timeout: 20000 })
+    const nodeCount = await svg.locator('.graph-node').count()
     // Gezielt den bekannten "Betriebshandbuch"-Knoten wählen (NICHT `.first()` —
     // die Knotenreihenfolge ist Layout-abhängig und der Stack enthält neben den
     // 3 dokumentierten Seed-Seiten noch mindestens eine weitere, fremde Seite
@@ -552,17 +552,17 @@ try {
     // scripts/dev-local-setup.sh stammt und deren Markdown-Body keine H1 hat;
     // s. Abschlussbericht). Ein `.first()`-Knoten kann auf diese Fremd-Seite
     // treffen und die `.page-body h1`-Assertion sinnlos zum Scheitern bringen.
-    const targetNode = svg.locator('g.node', { has: page.locator('text.lbl', { hasText: 'Betriebshandbuch' }) }).first()
+    const targetNode = svg.getByRole('button', { name: /Betriebshandbuch/ }).first()
     await targetNode.waitFor({ state: 'visible', timeout: 10000 })
     await targetNode.click()
-    const pop = page.locator('.pop.card')
-    await pop.waitFor({ state: 'visible', timeout: 10000 })
-    const openLink = pop.getByRole('link', { name: 'Öffnen' })
+    const card = page.locator('.graph-card')
+    await card.waitFor({ state: 'visible', timeout: 10000 })
+    const openLink = card.getByRole('link', { name: 'Seite öffnen' })
     await openLink.waitFor({ state: 'visible', timeout: 10000 })
     const href = await openLink.getAttribute('href')
     await openLink.click()
     await page.waitForLoadState('networkidle')
-    assert(/\/wiki\/betrieb\//.test(page.url()), `"Öffnen" führte zu "${page.url()}", nicht zur Leseansicht.`)
+    assert(/\/wiki\/betrieb\//.test(page.url()), `"Seite öffnen" führte zu "${page.url()}", nicht zur Leseansicht.`)
     const heading = page.locator('.page-body h1').first()
     await heading.waitFor({ state: 'visible', timeout: 10000 })
     return { nodeCount, openedHref: href, landedUrl: page.url() }

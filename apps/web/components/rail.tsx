@@ -4,7 +4,7 @@ import { Fragment } from 'react'
 import type { Backlink } from '../lib/backlinks'
 import { linkedPages } from '../lib/graph/linked'
 import { miniGraphModel } from '../lib/graph/mini'
-import type { GraphData } from '../lib/graph/types'
+import type { GraphResponse } from '../lib/graph/types'
 import { getT } from '../lib/i18n/server.js'
 import { buildMetadataView } from '../lib/metadata-view'
 import { relationLabel } from '../lib/page-view'
@@ -31,11 +31,10 @@ export interface RailProps {
   status: string
   /** Bereits formatiertes, lokalisiertes Aktualisierungsdatum. */
   updatedAtLabel: string
-  /** Nachbarschafts-Graph der aktuellen Seite (`GET /api/pages/:id/graph?depth=1`,
-   *  Phase 3b Task 6) für den Mini-Graph „Verknüpfte Seiten". `null`, wenn der
-   *  Graph-Request fehlgeschlagen ist — die Leseansicht bricht dafür nie
-   *  (Aufrufer fängt den Fehler ab); der Mini-Graph fällt dann einfach aus. */
-  miniGraph: GraphData | null
+  /** Neighbourhood of the page (`GET /api/pages/:id/graph?depth=1`) for the
+   *  mini graph "Linked pages". `null` when the request failed: the reading
+   *  view never breaks for it, the mini graph just drops out. */
+  miniGraph: GraphResponse | null
   /** Id der aktuellen Seite (Zentrum des Mini-Graphen). */
   pageId: string
   /** Metadaten-Schema des Space (`GET /api/spaces/:space/metadata-schema`,
@@ -81,7 +80,7 @@ export async function Rail({
   const { t, locale } = await getT()
   const tocEntries = headings.filter((h) => h.depth >= 2)
   const relationGroups = Object.entries(relations).filter(([, targets]) => targets.length > 0)
-  const mini = miniGraph ? miniGraphModel(miniGraph, pageId) : null
+  const mini = miniGraph ? miniGraphModel(miniGraph, pageId, 1) : null
   // The phone shows these as a list instead of the mini graph (f451#1).
   const linked = miniGraph ? linkedPages(miniGraph, pageId) : null
   const hasLinked = linked !== null && linked.linksTo.length > 0
@@ -166,8 +165,11 @@ export async function Rail({
 
       {mini !== null || relationGroups.length > 0 || hasLinked ? (
         <section className="rp">
-          <h4>{t('read.rail.relatedPages')}</h4>
-          {mini ? <MiniGraph model={mini} space={space} /> : null}
+          {miniGraph && mini ? (
+            <MiniGraph key={pageId} model={mini} folders={miniGraph.folders} pageId={pageId} space={space} />
+          ) : (
+            <h4>{t('read.rail.relatedPages')}</h4>
+          )}
           {linked && hasLinked ? <LinkedPages groups={linked} space={space} /> : null}
           {relationGroups.map(([type, targets]) => (
             <div className="rel-group" key={type}>

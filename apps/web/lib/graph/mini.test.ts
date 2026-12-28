@@ -1,59 +1,63 @@
 import { describe, expect, it } from 'vitest'
-import { miniGraphModel, truncateTitle } from './mini.js'
-import type { GraphData } from './types.js'
+import { miniGraphModel } from './mini.js'
+import type { GraphData, GraphEdge } from './types.js'
 
-function fix(neighborCount: number): GraphData {
-  const node = (id: string, title: string) => ({
-    id, title, path: `${id}/index.md`, status: 'released' as const, tags: [], updatedAt: '2026-07-12T00:00:00.000Z',
-  })
-  const nodes = [node('c', 'Zentrum'), ...Array.from({ length: neighborCount }, (_, i) => node(`n${i}`, `Nachbar ${i}`))]
-  const edges = Array.from({ length: neighborCount }, (_, i) => ({ from: 'c', to: `n${i}`, type: 'link' as const, label: '' }))
+const node = (id: string) => ({
+  id, title: id, path: `${id}/index.md`, status: 'released' as const, tags: [], updatedAt: '2026-07-12T00:00:00.000Z',
+})
+const edge = (from: string, to: string): GraphEdge => ({ from, to, type: 'link', label: '' })
+
+/** Centre `c` with `direct` neighbours, each with `outer` further pages. */
+function fix(direct: number, outer = 0): GraphData {
+  const nodes = [node('c')]
+  const edges: GraphEdge[] = []
+  for (let i = 0; i < direct; i++) {
+    nodes.push(node(`n${i}`))
+    edges.push(edge('c', `n${i}`))
+    for (let j = 0; j < outer; j++) {
+      nodes.push(node(`n${i}-${j}`))
+      edges.push(edge(`n${i}`, `n${i}-${j}`))
+    }
+  }
   return { nodes, edges }
 }
 
 describe('miniGraphModel', () => {
-  it('liefert Zentrum + Nachbarn mit radialen Positionen im 240×180-viewBox', () => {
-    const m = miniGraphModel(fix(3), 'c')
-    expect(m).not.toBeNull()
-    expect(m!.center).toEqual({ id: 'c', title: 'Zentrum' })
-    expect(m!.neighbors).toHaveLength(3)
-    for (const n of m!.neighbors) {
-      expect(n.x).toBeGreaterThanOrEqual(0)
-      expect(n.x).toBeLessThanOrEqual(240)
-      expect(n.y).toBeGreaterThanOrEqual(0)
-      expect(n.y).toBeLessThanOrEqual(180)
-    }
-    // Deterministisch:
-    expect(miniGraphModel(fix(3), 'c')).toEqual(m)
+  it('no neighbour, only a self-link or an unknown centre: null', () => {
+    expect(miniGraphModel(fix(0), 'c', 1)).toBeNull()
+    expect(miniGraphModel({ nodes: [node('c')], edges: [edge('c', 'c')] }, 'c', 1)).toBeNull()
+    expect(miniGraphModel(fix(2), 'nope', 1)).toBeNull()
   })
 
-  it('kappt auf max 5 Nachbarn', () => {
-    expect(miniGraphModel(fix(8), 'c')!.neighbors).toHaveLength(5)
+  it('shows all neighbours of a small neighbourhood', () => {
+    const model = miniGraphModel(fix(3), 'c', 1)!
+    expect(model.nodes).toHaveLength(4)
+    expect(model.edges).toHaveLength(3)
+    expect(model.more).toBe(0)
   })
 
-  it('ohne Nachbarn → null (Sektion erscheint dann nicht)', () => {
-    expect(miniGraphModel({ nodes: [fix(0).nodes[0]!], edges: [] }, 'c')).toBeNull()
+  it('depth 1: 12 neighbours at most, best connected first', () => {
+    const graph = fix(15)
+    graph.edges.push(edge('n14', 'n13'))
+    const model = miniGraphModel(graph, 'c', 1)!
+    const ids = model.nodes.map((n) => n.id)
+    expect(ids).toHaveLength(13)
+    expect(ids).toEqual(expect.arrayContaining(['c', 'n13', 'n14']))
+    expect(model.more).toBe(3)
   })
 
-  it('unbekanntes Zentrum → null', () => {
-    expect(miniGraphModel(fix(2), 'nope')).toBeNull()
-  })
-})
-
-describe('truncateTitle', () => {
-  it('lässt Titel mit genau max Zeichen unverändert', () => {
-    const title = 'a'.repeat(24)
-    expect(truncateTitle(title, 24)).toBe(title)
+  it('depth 2: 30 nodes at most, every one connected to the rest', () => {
+    const model = miniGraphModel(fix(15, 4), 'c', 2)!
+    expect(model.nodes).toHaveLength(30)
+    expect(model.more).toBe(15 + 15 * 4 - 29)
+    const linked = new Set(model.edges.flatMap((e) => [e.from, e.to]))
+    expect(model.nodes.every((n) => linked.has(n.id))).toBe(true)
   })
 
-  it('kürzt Titel mit max+1 Zeichen auf max-1 Zeichen plus Ellipsis', () => {
-    const title = 'a'.repeat(25)
-    const result = truncateTitle(title, 24)
-    expect(result).toBe(`${'a'.repeat(23)}…`)
-    expect(result).toHaveLength(24)
-  })
-
-  it('nutzt das echte Ellipsis-Zeichen U+2026', () => {
-    expect(truncateTitle('a'.repeat(25), 24).endsWith('…')).toBe(true)
+  it('depth 2 reaches the neighbours of the neighbours, not further', () => {
+    const graph = fix(1, 1)
+    graph.nodes.push(node('far'))
+    graph.edges.push(edge('n0-0', 'far'))
+    expect(miniGraphModel(graph, 'c', 2)!.nodes.map((n) => n.id)).toEqual(['c', 'n0', 'n0-0'])
   })
 })

@@ -66,7 +66,7 @@ The right panel (press **]** to toggle it) carries everything about the
 - **Metadata** — the space's custom fields, if it has a metadata schema (see [[templates-and-metadata]])
 - **Status** — Draft, In review, Released, or Archived
 - **Space** and **Updated**
-- **Related pages** — pages connected to this one by hierarchy, links, or relations
+- **Related pages** — pages connected to this one by hierarchy, links, or relations, as a small graph (see [[search-and-graph]])
 
 ## Page status
 

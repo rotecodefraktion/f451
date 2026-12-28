@@ -53,7 +53,15 @@ describe.sequential('classification behaviour', () => {
     // Public page for the token-limit listings (F-03/F-05); links only to
     // `conf`, so it stays out of `open`'s depth-1 neighbourhood.
     await write(provider, repo, 'pub/index.md', page('pub', 'public', 'Public notes. See [[conf]] and [[missing-pub]].'))
-    await provider.writeFileBinary(repo, 'conf/_media/plan.png', Buffer.from('conf-png'), { branch: 'main', message: 'm' })
+    // Folder groups of the graph: `vault` keeps two listed pages next to a
+    // strictly confidential folder page, `duo` drops to one listed page.
+    const secret = page('vault', 'strictly-confidential', 'Text.').replace('title: vault', 'title: Secret vault')
+    await write(provider, repo, 'vault/index.md', secret)
+    await write(provider, repo, 'vault/one/index.md', page('vault-one', null, 'Text.'))
+    await write(provider, repo, 'vault/two/index.md', page('vault-two', 'confidential', 'Text.'))
+    await write(provider, repo, 'duo/index.md', page('duo', null, 'Text.'))
+    await write(provider, repo, 'duo/hidden/index.md', page('duo-hidden', 'strictly-confidential', 'Text.'))
+    await provider.writeFileBinary(repo, 'conf/_media/plan.png',Buffer.from('conf-png'), { branch: 'main', message: 'm' })
     // A frozen release of `open` from a time it was still confidential.
     await write(
       provider,
@@ -104,6 +112,18 @@ describe.sequential('classification behaviour', () => {
       nodes: Array<{ id: string }>
     }
     expect(fromStrict.nodes.map((n) => n.id)).toContain('strict')
+  })
+
+  it('graph folders: neither title nor count of a strictly confidential page', async () => {
+    const expected = [{ key: 'vault', title: 'vault', count: 2 }]
+    // `vault` itself is the last case: the centre page keeps its own graph, but
+    // is not counted either.
+    for (const url of ['/api/spaces/classified/graph', '/api/pages/open/graph?depth=1', '/api/pages/vault/graph?depth=1']) {
+      const res = await app.inject({ method: 'GET', url })
+      expect((res.json() as { folders: unknown }).folders, url).toEqual(expected)
+    }
+    const space = await app.inject({ method: 'GET', url: '/api/spaces/classified/graph' })
+    expect(space.body).not.toContain('Secret vault')
   })
 
   it('page response carries the effective class', async () => {
@@ -180,7 +200,11 @@ describe.sequential('classification behaviour', () => {
     }
 
     type Hit = { id: string }
-    type Graph = { nodes: Array<{ id: string }>; edges: Array<{ from: string; to: string; label: string }> }
+    type Graph = {
+      nodes: Array<{ id: string }>
+      edges: Array<{ from: string; to: string; label: string }>
+      folders: Array<{ key: string; title: string; count: number }>
+    }
     type Report = Array<{ pageId: string; entries: Array<{ rawTarget: string; label: string }> }>
 
     it('search (F-03): a page above the token limit is not a hit at all', async () => {
@@ -219,6 +243,12 @@ describe.sequential('classification behaviour', () => {
       expect(pubIds).toContain('pub')
       for (const id of ['open', 'conf', 'strict']) expect(pubIds).not.toContain(id)
       expect(pub.edges.every((e) => pubIds.includes(e.from) && pubIds.includes(e.to))).toBe(true)
+
+      // Folder groups follow the token limit: `vault-two` is confidential, so
+      // the folder has a single visible page left and is no group.
+      expect(pub.folders).toEqual([])
+      expect((await graph({ 'x-limit': 'internal' })).folders).toEqual([])
+      expect((await graph({ 'x-limit': 'confidential' })).folders).toEqual([{ key: 'vault', title: 'vault', count: 2 }])
 
       // Session: strictly confidential hidden like in the page graph, the rest stays.
       const session = await graph({})

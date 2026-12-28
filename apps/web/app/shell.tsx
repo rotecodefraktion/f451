@@ -69,9 +69,8 @@ export interface ShellProps {
    * deshalb in `<main className="main">` (siehe wiki-/einstellungen-Seiten).
    */
   children: ReactNode
-  /** 'graph' schaltet das Inhalts-Grid auf das Vollbild-Layout des
-   *  abgenommenen Graph-Mockups (60px-Minitree + Stage, docs/design/mockups/
-   *  graph.html `.gwrap`) — Topbar bleibt identisch. */
+  /** 'graph' gives the graph view the whole width: a single column without
+   *  page tree and info rail. The top bar stays the same. */
   variant?: 'default' | 'graph'
 }
 
