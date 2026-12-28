@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { openTab } from './setup/open-tab'
 
 /**
  * Phase-2d-Abnahme (Task 8): die fünf End-to-End-Workflow-Flows aus dem
@@ -153,9 +154,9 @@ let pageB: Page
 test.beforeAll(async ({ browser }) => {
   state = readStackState()
   const contextA = await browser.newContext()
-  pageA = await contextA.newPage()
+  pageA = await openTab(contextA)
   const contextB = await browser.newContext()
-  pageB = await contextB.newPage()
+  pageB = await openTab(contextB)
 })
 
 test.afterAll(async () => {

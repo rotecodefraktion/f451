@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { openTab } from './setup/open-tab'
 
 /**
  * Phase-3a-Abnahme (Task 5): die Komfort-Flows gegen den echten Stack (API +
@@ -64,7 +65,7 @@ const cspViolations: string[] = []
 
 test.beforeAll(async ({ browser }) => {
   const context = await browser.newContext()
-  page = await context.newPage()
+  page = await openTab(context)
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return
     const text = msg.text()
