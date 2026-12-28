@@ -84,11 +84,11 @@ test('Flow 1: Login-Gate → Mock-IdP-Login → Wiki', async () => {
 
   // Login anstoßen — der Mock-IdP redirectet ohne Interaktion durch bis zurück
   // ins Wiki. Auf das Ende der Redirect-Kette warten.
-  await page.getByRole('link', { name: /Mit Microsoft Entra anmelden/i }).click()
+  await page.locator('a[href^="/auth/login"]').click()
   await page.waitForURL(new RegExp(`/wiki/${SPACE}`))
 
   // Eingeloggt: Avatar-Button in der Topbar ist da, die Startseite ist gerendert.
-  await expect(page.locator('button.avatar')).toBeVisible()
+  await expect(page.locator('button.avatar:visible')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Handbuch', level: 1 })).toBeVisible()
 })
 

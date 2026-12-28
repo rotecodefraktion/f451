@@ -121,7 +121,7 @@ async function forgejoBranchExists(request: APIRequestContext, state: StackState
 
 async function login(page: Page): Promise<void> {
   await page.goto('/wiki')
-  await page.getByRole('link', { name: /Mit Microsoft Entra anmelden/i }).click()
+  await page.locator('a[href^="/auth/login"]').click()
   await page.waitForURL(new RegExp(`/wiki/${SPACE}`))
 }
 
@@ -166,7 +166,7 @@ test.afterAll(async () => {
 test('Login: zwei getrennte Identitäten (Autorin A, Reviewerin B)', async () => {
   // A: Standard-Identität des Mock-IdP (unverändert seit `start-stack.ts`).
   await login(pageA)
-  await expect(pageA.locator('button.avatar')).toBeVisible()
+  await expect(pageA.locator('button.avatar:visible')).toBeVisible()
 
   // Mock-IdP auf die Reviewer-Identität umschalten (Test-Kontroll-Endpunkt,
   // s. Kopfkommentar) — WIRKT NUR auf den NÄCHSTEN Login, A bleibt über sein
@@ -175,7 +175,7 @@ test('Login: zwei getrennte Identitäten (Autorin A, Reviewerin B)', async () =>
   expect(switchRes.ok()).toBe(true)
 
   await login(pageB)
-  await expect(pageB.locator('button.avatar')).toBeVisible()
+  await expect(pageB.locator('button.avatar:visible')).toBeVisible()
 })
 
 test('Flow 1: Voller Freigabe-Zyklus — Review anfordern (A) → Freigeben & mergen (B)', async () => {

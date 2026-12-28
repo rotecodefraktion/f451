@@ -63,7 +63,7 @@ const SPACE = 'e2e-handbuch'
 
 async function login(page: Page): Promise<void> {
   await page.goto('/wiki')
-  await page.getByRole('link', { name: /Mit Microsoft Entra anmelden/i }).click()
+  await page.locator('a[href^="/auth/login"]').click()
   await page.waitForURL(new RegExp(`/wiki/${SPACE}`))
 }
 
@@ -108,7 +108,7 @@ test.afterAll(async () => {
 
 test('Login', async () => {
   await login(page)
-  await expect(page.locator('button.avatar')).toBeVisible()
+  await expect(page.locator('button.avatar:visible')).toBeVisible()
 })
 
 test('Flow 1: Offline-Puffer + Nachschub — Statusband exakt, localStorage, Wiederauffüllung nach Rückkehr', async () => {
@@ -193,7 +193,7 @@ test('Flow 2: Token-Widerruf — Inhalt überlebt Re-Login, Recovery-Dialog „�
   // Re-Login (identisches Mock-IdP-Muster wie `login()`) — die Login-
   // Transaktion trägt `next` serverseitig weiter, landet also automatisch
   // wieder auf der Edit-Route.
-  await page.getByRole('link', { name: /Mit Microsoft Entra anmelden/i }).click()
+  await page.locator('a[href^="/auth/login"]').click()
   await page.waitForURL(new RegExp(`/wiki/${SPACE}/${PAGE_ID}/edit`))
   await expect(page.locator('.etoolbar')).toBeVisible()
 

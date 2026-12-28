@@ -32,7 +32,7 @@ test.afterAll(async () => {
 test('Login landet im ersten Space (Handbuch)', async () => {
   await page.goto('/wiki')
   await expect(page).toHaveURL(/\/\?next=/)
-  await page.getByRole('link', { name: /Mit Microsoft Entra anmelden/i }).click()
+  await page.locator('a[href^="/auth/login"]').click()
   await page.waitForURL(new RegExp(`/wiki/${HANDBUCH.id}`))
   await expect(page.getByRole('heading', { name: 'Handbuch', level: 1 })).toBeVisible()
 })
