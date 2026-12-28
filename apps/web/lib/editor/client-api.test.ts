@@ -336,6 +336,42 @@ describe('heartbeatLock', () => {
   })
 })
 
+describe('heartbeatLock after releaseLock', () => {
+  it('waits for a release of the same page that is still running, so the lock survives', async () => {
+    const order: string[] = []
+    let finishDelete = () => {}
+    vi.stubGlobal(
+      'fetch',
+      mockFetch(async (_url, init) => {
+        const method = init?.method ?? 'GET'
+        order.push(`${method} start`)
+        if (method === 'DELETE') await new Promise<void>((resolve) => (finishDelete = resolve))
+        order.push(`${method} end`)
+        return method === 'DELETE' ? new Response(null, { status: 204 }) : jsonResponse(200, { mine: true })
+      }),
+    )
+
+    const released = releaseLock('home')
+    const beat = heartbeatLock('home')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    finishDelete()
+    await Promise.all([released, beat])
+
+    expect(order).toEqual(['DELETE start', 'DELETE end', 'PUT start', 'PUT end'])
+  })
+
+  it('still takes the lock when the release failed', async () => {
+    const fetchMock = mockFetch(async (_url, init) =>
+      init?.method === 'DELETE' ? jsonResponse(500, {}) : jsonResponse(200, { mine: true }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const released = releaseLock('home').catch(() => {})
+    await expect(heartbeatLock('home')).resolves.toEqual({ mine: true })
+    await released
+  })
+})
+
 describe('releaseLock', () => {
   it('ruft DELETE /api/locks/:pageId mit keepalive:true auf (Unmount-Pfad)', async () => {
     const fetchMock = mockFetch(async () => new Response(null, { status: 204 }))

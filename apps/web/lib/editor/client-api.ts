@@ -633,10 +633,17 @@ export async function loadDiagram(pageId: string, path: string): Promise<string>
   return res.text()
 }
 
+/** Releases still under way, per page. A release and a heartbeat sent at almost
+ *  the same time (editor closed and opened again; React StrictMode does this on
+ *  every mount) can overtake each other, and the late release would delete the
+ *  new lock. */
+const pendingReleases = new Map<string, Promise<void>>()
+
 /** `PUT /api/locks/:pageId` — Heartbeat, übernimmt/verlängert den eigenen
  *  Lock oder liefert Auskunft über einen fremden (immer `200`, reiner
  *  Hinweis-Charakter). */
-export function heartbeatLock(pageId: string): Promise<LockInfo> {
+export async function heartbeatLock(pageId: string): Promise<LockInfo> {
+  await pendingReleases.get(pageId)?.catch(() => {})
   return request<LockInfo>(`/api/locks/${encodeURIComponent(pageId)}`, { method: 'PUT' })
 }
 
@@ -645,7 +652,13 @@ export function heartbeatLock(pageId: string): Promise<LockInfo> {
  *  Navigations-/Tab-Close-Moment überleben (Browser hält sie offen, statt
  *  sie mit dem verworfenen Dokument abzubrechen). */
 export async function releaseLock(pageId: string): Promise<void> {
-  await request<void>(`/api/locks/${encodeURIComponent(pageId)}`, { method: 'DELETE', keepalive: true })
+  const release = request<void>(`/api/locks/${encodeURIComponent(pageId)}`, { method: 'DELETE', keepalive: true })
+  pendingReleases.set(pageId, release)
+  try {
+    await release
+  } finally {
+    if (pendingReleases.get(pageId) === release) pendingReleases.delete(pageId)
+  }
 }
 
 /** `GET /api/search` — dieselbe Query-Bauweise (manuelles `encodeURIComponent`
