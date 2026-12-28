@@ -28,6 +28,7 @@ import { tokenFromExtra } from '../auth.js'
 import { apiRequest, F451Error } from '../client.js'
 import { generateDiagram, validateDiagram, type DiagramSpec } from '../diagram/generate.js'
 import { guard } from './read.js'
+import { object } from './schema.js'
 
 /** Die Endung, die `PUT /api/pages/:id/draft/diagram` für draw.io-Diagramme verlangt. */
 const DIAGRAM_SUFFIX = '.drawio.svg'
@@ -58,13 +59,13 @@ const BILD_ENDUNGEN = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'])
  */
 const MAX_UPLOAD_MB = Number(process.env.F451_MAX_UPLOAD_MB ?? 10)
 
-const edgeSchema = z.object({
+const edgeSchema = object({
   from: z.string().min(1).describe('Kennung des Schritts, von dem die Verbindung ausgeht.'),
   to: z.string().min(1).describe('Kennung des Schritts, zu dem sie führt.'),
   label: z.string().optional().describe('Beschriftung der Verbindung, z.B. "ja" oder "abgelehnt".'),
 })
 
-const swimlaneSchema = z.object({
+const swimlaneSchema = object({
   kind: z.literal('swimlane'),
   lanes: z
     .array(z.string().min(1))
@@ -72,7 +73,7 @@ const swimlaneSchema = z.object({
     .describe('Die Bahnen (Zuständigkeiten) von oben nach unten, z.B. ["Fachbereich", "Betrieb"].'),
   steps: z
     .array(
-      z.object({
+      object({
         id: z.string().min(1).describe('Eindeutige Kennung des Schritts, für die Verbindungen.'),
         label: z.string().min(1).describe('Beschriftung im Kasten.'),
         lane: z.number().int().min(0).describe('Nullbasierter Index der Bahn, in der der Schritt liegt.'),
@@ -90,11 +91,11 @@ const swimlaneSchema = z.object({
   edges: z.array(edgeSchema).describe('Verbindungen zwischen den Schritten.'),
 })
 
-const flowSchema = z.object({
+const flowSchema = object({
   kind: z.literal('flow'),
   nodes: z
     .array(
-      z.object({
+      object({
         id: z.string().min(1).describe('Eindeutige Kennung des Knotens.'),
         label: z.string().min(1).describe('Beschriftung im Kasten bzw. in der Raute.'),
         kind: z
@@ -127,7 +128,7 @@ export function registerAttachmentTools(server: McpServer): void {
         + 'rechnet der Dienst aus der Reihenfolge der Schritte) und "flow" (Programmablauf mit Verzweigungen; '
         + 'hier setzt der Aufrufer die Koordinaten). Voraussetzung: Für die Seite muss ein Entwurf offen sein '
         + '(sonst zuerst edit_page bzw. create_page). Liefert Ablagepfad und den Markdown-Schnipsel zum Einfügen.',
-      inputSchema: {
+      inputSchema: object({
         id: z.string().min(1).describe('Seiten-ID.'),
         name: z
           .string()
@@ -142,7 +143,7 @@ export function registerAttachmentTools(server: McpServer): void {
             'true = nur anlegen, ein vorhandenes Diagramm gleichen Namens NICHT überschreiben (Antwort dann 409). '
               + 'Sinnvoll, wenn fremde Arbeit an derselben Stelle liegen könnte.',
           ),
-      },
+      }),
     },
     async ({ id, name, title, diagram, ifAbsent }, extra) =>
       guard(async () => {
@@ -187,10 +188,10 @@ export function registerAttachmentTools(server: McpServer): void {
         + 'Dieses Werkzeug überträgt die Datei NICHT — Binärdaten durch das Kontextfenster zu schleusen wäre um '
         + 'Größenordnungen teurer als der Upload selbst. Wer keine Kommandozeile hat, kann Dateien nicht anhängen '
         + 'und sollte einen Menschen darum bitten; Diagramme dagegen gehen ohne Umweg über save_diagram.',
-      inputSchema: {
+      inputSchema: object({
         id: z.string().min(1).describe('Seiten-ID.'),
         filename: z.string().min(1).describe('Dateiname mit Endung, z.B. "anmeldemaske.png".'),
-      },
+      }),
     },
     async ({ id, filename }, extra) =>
       guard(async () => {

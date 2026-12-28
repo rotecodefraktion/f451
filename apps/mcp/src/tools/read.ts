@@ -12,6 +12,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { tokenFromExtra } from '../auth.js'
 import { apiRequest, F451Error } from '../client.js'
+import { object } from './schema.js'
 
 /** MCP-Rückgabeform für Erfolg: JSON lesbar eingerückt als Text-Content. */
 function ok(data: unknown) {
@@ -55,13 +56,13 @@ export function registerReadTools(server: McpServer): void {
         'Die zurückgegebene `id` ist der Schlüssel für alle weiteren Tools (read_page, get_page_source, …). ' +
         'Optional auf Space, Tag, Relation (`ref`) oder Pfad-Präfix eingegrenzt. ' +
         'Seiten über der Klassifizierungsgrenze des Tokens erscheinen nicht in den Treffern.',
-      inputSchema: {
+      inputSchema: object({
         q: z.string().min(1).describe('Suchbegriff (Volltext).'),
         space: z.string().optional().describe('Nur in diesem Space suchen, z.B. "handbuch".'),
         tag: z.string().optional().describe('Nur Seiten mit diesem Tag.'),
         ref: z.string().optional().describe('Nur Seiten, die auf diese Seiten-ID verweisen.'),
         prefix: z.string().optional().describe('Nur Seiten unterhalb dieses Pfad-Präfixes.'),
-      },
+      }),
     },
     async ({ q, space, tag, ref, prefix }, extra) =>
       guard(() =>
@@ -88,7 +89,7 @@ export function registerReadTools(server: McpServer): void {
       description:
         'Liefert die hierarchische Seitenstruktur eines Space (verschachtelt, mit Seiten-ID, Titel, Pfad und Archiv-Status). ' +
         'Nützlich, um sich zu orientieren, bevor einzelne Seiten gelesen werden.',
-      inputSchema: { space: z.string().min(1).describe('Space-ID, z.B. "handbuch".') },
+      inputSchema: object({ space: z.string().min(1).describe('Space-ID, z.B. "handbuch".') }),
     },
     async ({ space }, extra) =>
       guard(() => apiRequest(tokenFromExtra(extra), `/api/spaces/${encodeURIComponent(space)}/tree`)),
@@ -103,13 +104,13 @@ export function registerReadTools(server: McpServer): void {
         'Bearbeitungsstand (workflow) und defekte Links. Zum Bearbeiten stattdessen get_page_source verwenden — ' +
         'das liefert die Markdown-Quelle. `restricted: true` heißt: Seite ist höher klassifiziert, als dieses Token ' +
         'lesen darf — nur Titel und Klassifizierung kommen zurück; der Nutzer braucht ein Token mit höherer Grenze.',
-      inputSchema: {
+      inputSchema: object({
         id: z.string().min(1).describe('Seiten-ID, z.B. "p-8wm3oojxko".'),
         version: z
           .string()
           .optional()
           .describe('Releases sind festgeschriebene Fassungen; `version` (z.B. "1.2.0") liest eine davon.'),
-      },
+      }),
     },
     async ({ id, version }, extra) =>
       guard(() =>
@@ -130,7 +131,7 @@ export function registerReadTools(server: McpServer): void {
         'Liefert das rohe Markdown einer Seite (inkl. Frontmatter), frisch aus dem Git-Provider. ' +
         'Das ist die Grundlage für Änderungen: erst hier lesen, dann bearbeiten. ' +
         'Antwortet 403 `token_classification_limit`, wenn die Seite über der Klassifizierungsgrenze des Tokens liegt.',
-      inputSchema: { id: z.string().min(1).describe('Seiten-ID.') },
+      inputSchema: object({ id: z.string().min(1).describe('Seiten-ID.') }),
     },
     async ({ id }, extra) =>
       guard(() =>
@@ -146,7 +147,7 @@ export function registerReadTools(server: McpServer): void {
         'Liefert den Verknüpfungsgraphen als Knoten und Kanten (Typen: link, relation, hierarchy, tag). ' +
         'Mit `id` den Nachbarschaftsgraphen einer Seite (Reichweite über `depth`), mit `space` den ganzen Space. ' +
         'Genau eines von beiden angeben.',
-      inputSchema: {
+      inputSchema: object({
         id: z.string().optional().describe('Seiten-ID für den Nachbarschaftsgraphen.'),
         space: z.string().optional().describe('Space-ID für den vollständigen Space-Graphen.'),
         depth: z.number().int().min(1).max(3).optional().describe('Nur mit `id`: Reichweite in Sprüngen (1–3).'),
@@ -154,7 +155,7 @@ export function registerReadTools(server: McpServer): void {
           .string()
           .optional()
           .describe('Kommaliste der Kantentypen zum Filtern, z.B. "link,relation".'),
-      },
+      }),
     },
     async ({ id, space, depth, types }, extra) =>
       guard(() => {
@@ -175,7 +176,7 @@ export function registerReadTools(server: McpServer): void {
       description:
         'Listet alle Seiten eines Space mit ins Leere laufenden Verweisen (Wikilinks und Relationen), ' +
         'jeweils mit dem rohen Linkziel. Nützlich für Pflege- und Aufräumaufträge.',
-      inputSchema: { space: z.string().min(1).describe('Space-ID.') },
+      inputSchema: object({ space: z.string().min(1).describe('Space-ID.') }),
     },
     async ({ space }, extra) =>
       guard(() =>
