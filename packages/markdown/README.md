@@ -1,103 +1,104 @@
 # @f451/markdown
 
-Eine Pipeline, zwei Konsumenten: dieselbe Markdown-Verarbeitung liefert sowohl die
-Struktur für den Indexer (`parsePage`) als auch das HTML für die Leseansicht
-(`renderHtml`). In Phase 2 dient sie zusätzlich als Referenz für die
-Editor-Serialisierung — daher die Golden-Files.
+One pipeline, two consumers: the same Markdown processing delivers both the
+structure for the indexer (`parsePage`) and the HTML for the reading view
+(`renderHtml`). In Phase 2 it also serves as the reference for editor
+serialization — hence the golden files.
 
 ## API
 
-- **`parsePage(markdown, opts?)`** — parst Frontmatter, Wikilinks/relative Links
-  (keine externen/Anker/mailto, keine Bilder), Headings mit Slugs und den Titel
-  (`frontmatter.title`, sonst erstes H1, sonst `undefined`). Wirft nie.
-- **`renderHtml(markdown, opts)`** — rendert sanitisiertes HTML. Callback-Vertrag:
-  - `resolveLink(rawTarget, kind)` — `{ href }` bei Treffer, sonst `null` →
-    Linkziel wird zu `<span class="broken-link" title="…">` ohne `href`.
-  - `resolveImage?(src)` — schreibt relative Bildpfade um (z. B. Media-Endpunkt der
-    Seite); ohne Callback bleiben Pfade unverändert.
+- **`parsePage(markdown, opts?)`** — parses frontmatter, wikilinks/relative links
+  (no external/anchor/mailto links, no images), headings with slugs and the title
+  (`frontmatter.title`, otherwise the first H1, otherwise `undefined`). Never throws.
+- **`renderHtml(markdown, opts)`** — renders sanitized HTML. Callback contract:
+  - `resolveLink(rawTarget, kind)` — `{ href }` on a match, otherwise `null` →
+    the link target becomes `<span class="broken-link" title="…">` without `href`.
+  - `resolveImage?(src)` — rewrites relative image paths (e.g. to the page's
+    media endpoint); without the callback, paths stay unchanged.
 
-## Diff-Engine (Phase 2d Task 4)
+## Diff engine (Phase 2d Task 4)
 
-**`diffMarkdown(oldMd, newMd, opts?)`** vergleicht zwei vollständige Markdown-Dokumente
-(Frontmatter inklusive) und liefert ein `MarkdownDiff`:
+**`diffMarkdown(oldMd, newMd, opts?)`** compares two complete Markdown documents
+(frontmatter included) and returns a `MarkdownDiff`:
 
 ```ts
 interface MarkdownDiff {
-  blocks: DiffBlock[]                                  // c1..cN, sanitisiertes HTML je Block
+  blocks: DiffBlock[]                                  // c1..cN, sanitized HTML per block
   summary: { added: number; changed: number; removed: number }
-  mdLines: MdDiffLine[]                                 // Zeilen-Diff des vollen Dokuments
+  mdLines: MdDiffLine[]                                 // line diff of the full document
 }
 ```
 
-**Algorithmus:** Frontmatter wird abgetrennt (`splitFrontmatter`) und bei Abweichung als
-eigener, synthetischer `changed`-Block VOR dem Body ausgeliefert (Roh-Darstellung beider
-Stände, kein YAML-Diff). Die Bodies werden geparst, ihre Top-Level-Blöcke einzeln über
-`stringifyMarkdown` kanonisiert ("Block-String") und per LCS verglichen — identische
-Block-Strings sind `same`. Nicht gematchte Blöcke zwischen zwei Treffern werden
-**paarweise** (alt[i] ↔ neu[i], in Dokumentreihenfolge) als `changed` behandelt, ein
-Überhang wird `removed` bzw. `added`.
+**Algorithm:** Frontmatter is split off (`splitFrontmatter`) and, if it differs, delivered as
+a separate synthetic `changed` block BEFORE the body (raw display of both
+versions, no YAML diff). The bodies are parsed, their top-level blocks canonicalized one by
+one with `stringifyMarkdown` ("block string") and compared by LCS — identical
+block strings are `same`. Unmatched blocks between two matches are treated
+**pairwise** (old[i] ↔ new[i], in document order) as `changed`; any
+surplus becomes `removed` or `added`.
 
-Für ein `changed`-Paar aus zwei **Absätzen** gibt es einen **Wort-Diff**
-(`diffWordsWithSpace` über die kanonische Markdown-**Quelle** beider Absätze —
-Erster-Run-Vereinfachung: innerhalb geänderter Absätze erscheint die Markdown-Quelle
-statt gerendertem Rich-Text, `**fett**` bleibt als Zeichenkette sichtbar statt in
-gerendertes Fett zu verschwinden — dafür bleiben Formatierungsänderungen selbst
-sichtbar). Für zwei **Tabellen** gibt es einen **Zellvergleich** (Zeilen-/Spaltenindex,
-KEINE Umordnungserkennung): `cell-chg`/`cell-add`-Klassen + `.cellflag`-Badges auf
-geänderten/neuen Zellen, `row-add` auf komplett neuen Zeilen — Postprocessing auf dem
-selbst gerenderten HTML der neuen Tabelle. Jeder andere `changed`-Typ (Codeblock,
-Alert/Blockquote, Liste, Heading, …) wird als **`removed`+`added`-Paar** ausgeliefert
-(zwei Blöcke statt eines `changed`-Blocks).
+For a `changed` pair of two **paragraphs** there is a **word diff**
+(`diffWordsWithSpace` over the canonical Markdown **source** of both paragraphs —
+first-run simplification: inside changed paragraphs the Markdown source appears
+instead of rendered rich text, `**fett**` stays visible as a string instead of
+disappearing into rendered bold — in return, formatting changes themselves stay
+visible). For two **tables** there is a **cell comparison** (row/column index,
+NO reordering detection): `cell-chg`/`cell-add` classes + `.cellflag` badges on
+changed/new cells, `row-add` on entirely new rows — post-processing on the
+self-rendered HTML of the new table. Every other `changed` type (code block,
+alert/blockquote, list, heading, …) is delivered as a **`removed`+`added` pair**
+(two blocks instead of one `changed` block).
 
-`mdLines` ist ein reiner Zeilen-Diff (`diffLines`) über die VOLLEN Dokumente (inkl.
-Frontmatter) für einen "Markdown"-Tab in der UI.
+`mdLines` is a pure line diff (`diffLines`) over the FULL documents (including
+frontmatter) for a "Markdown" tab in the UI.
 
-**Sanitizing:** `same`/`added`/`removed`-Blöcke laufen unverändert durch `renderHtml`
-mit dem normalen Seiten-Schema. Die drei Sonderpfade (Wort-Diff, Frontmatter-Roh-Block,
-Tabellen-Zellvergleich-Postprocessing) bauen ihr HTML selbst zusammen und laufen
-zusätzlich durch einen **eigenen, erweiterten** Sanitizer (`ins`/`del`, `cell-chg`/
-`cell-add`/`row-add`/`cellflag`-Klassen, `data-diff`-Attribut) — das normale
-Seiten-Schema (`renderHtml`, alle anderen Konsumenten) bleibt davon unberührt. Text, der
-in diesen drei Pfaden eingebettet wird, wird vor dem Zusammenbau HTML-escaped und läuft
-danach durch einen Reparse (`rehype-raw`) + denselben Sanitizer — ein Absatz, der
-zufällig wie ein `<script>`-Tag aussieht, bleibt dadurch sichtbarer (escapeter) Text,
-statt als echtes Element interpretiert zu werden; ein echtes, gefährliches Konstrukt
-(z. B. `onerror` an einem `<img>` in einer Tabellenzelle) wird bereits von der ersten
-`renderHtml`-Runde vollständig entfernt. Siehe `test/diff.test.ts` (XSS-Pflichttest) und
-den Modul-Kommentar in `src/diff.ts` für Details.
+**Sanitizing:** `same`/`added`/`removed` blocks go unchanged through `renderHtml`
+with the normal page schema. The three special paths (word diff, raw frontmatter block,
+table cell comparison post-processing) assemble their HTML themselves and additionally
+go through a **separate, extended** sanitizer (`ins`/`del`, `cell-chg`/
+`cell-add`/`row-add`/`cellflag` classes, `data-diff` attribute) — the normal
+page schema (`renderHtml`, all other consumers) is unaffected. Text that is
+embedded in these three paths is HTML-escaped before assembly and then goes
+through a reparse (`rehype-raw`) + the same sanitizer — a paragraph that
+happens to look like a `<script>` tag therefore stays visible (escaped) text
+instead of being interpreted as a real element; a real, dangerous construct
+(e.g. `onerror` on an `<img>` in a table cell) is already removed completely by the first
+`renderHtml` pass. See `test/diff.test.ts` (mandatory XSS test) and
+the module comment in `src/diff.ts` for details.
 
-`opts.resolveLink`/`opts.resolveImage` reichen wie bei `renderHtml` bis in die
-`same`/`added`/`removed`-Blöcke durch (NICHT in den Wort-Diff, der zeigt die
-Markdown-Quelle). Ohne `resolveLink` markiert der Default jeden Wikilink/relativen Link
-als `broken-link` (der Diff kennt ohne übergebenen Resolver den Seitengraph nicht).
+`opts.resolveLink`/`opts.resolveImage` are passed through to the
+`same`/`added`/`removed` blocks as with `renderHtml` (NOT into the word diff, which shows the
+Markdown source). Without `resolveLink`, the default marks every wikilink/relative link
+as `broken-link` (without a resolver passed in, the diff does not know the page graph).
 
-**Bewusst nicht gebaut (YAGNI):** kein Syntax-Highlighting im Codeblock-Diff, keine
-Moved-Block-Erkennung.
+**Deliberately not built (YAGNI):** no syntax highlighting in the code block diff, no
+moved-block detection.
 
-## Frontmatter-Vertrag
+## Frontmatter contract
 
-Ungültiges/fehlendes Frontmatter ist niemals eine Exception — Fehler landen als
-Klartext-Strings in `frontmatterErrors` (z. B. `"tags: muss eine Liste von Strings
-sein"`), das restliche Feld bleibt einfach leer/Default. Das macht die Pipeline
-indexer-tauglich: eine kaputte Seite blockiert nie den ganzen Lauf (Spec Abschnitt 9).
+Invalid/missing frontmatter is never an exception — errors end up as
+plain-text strings in `frontmatterErrors` (e.g. `"tags: muss eine Liste von Strings
+sein"`, meaning "tags: must be a list of strings"), and the rest of the field simply stays
+empty/default. That makes the pipeline fit for the
+indexer: a broken page never blocks the whole run (spec section 9).
 
-## Sicherheitsgrenze
+## Security boundary
 
-`renderHtml` sanitisiert über `rehype-sanitize` (GitHub-Default-Schema + Erweiterungen
-für `broken-link`-Spans und Alert-Boxen). Entfernt werden u. a. `<script>`, `<iframe>`,
-`<style>`, Event-Handler-Attribute (`onerror` etc.) und `javascript:`-URLs. Rohes
-Inline-HTML läuft bewusst durch `rehype-raw` (sonst würde `remark-rehype` es komplett
-verschlucken statt es zu sanitisieren) — erlaubt bleiben dadurch harmlose Tags wie
-`<b>`, `<em>`, `<br>`. Details und Testfälle: `test/security.test.ts`.
+`renderHtml` sanitizes with `rehype-sanitize` (GitHub default schema + extensions
+for `broken-link` spans and alert boxes). Among other things, `<script>`, `<iframe>`,
+`<style>`, event handler attributes (`onerror` etc.) and `javascript:` URLs are removed. Raw
+inline HTML deliberately goes through `rehype-raw` (otherwise `remark-rehype` would swallow it
+completely instead of sanitizing it) — harmless tags such as
+`<b>`, `<em>`, `<br>` therefore remain allowed. Details and test cases: `test/security.test.ts`.
 
-## Golden-File-Politik
+## Golden file policy
 
-`test/fixtures/beispielseite.md` deckt alle unterstützten Konstrukte ab (Frontmatter,
-Wikilinks inkl. Alias, relative/externe/kaputte Links, Tabelle, Taskliste,
-Codeblock, Alert, Bild, normales Blockquote). Die dazugehörigen `.html`- und
-`.parsed.json`-Dateien sind erzeugt und **manuell reviewt** — sie gelten als
-eingefroren. Eine Änderung an ihnen ist immer ein bewusster Review-Schritt (Diff
-lesen, nicht blind neu generieren), nie ein Nebeneffekt eines Refactorings.
+`test/fixtures/beispielseite.md` covers all supported constructs (frontmatter,
+wikilinks including alias, relative/external/broken links, table, task list,
+code block, alert, image, normal blockquote). The corresponding `.html` and
+`.parsed.json` files are generated and **manually reviewed** — they are considered
+frozen. A change to them is always a deliberate review step (read the
+diff, do not blindly regenerate), never a side effect of a refactoring.
 
 ## Tests
 

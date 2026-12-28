@@ -176,8 +176,8 @@ pnpm -w test               # all tests (need a container runtime)
 pnpm --filter @f451/web test -- lib/urls.test.ts   # a single test file
 ```
 
-f451 started as a German-language project. Most existing code comments, design
-documents and the operations guide are in German; new code, comments, commits
+f451 started as a German-language project. Most existing code comments and
+design documents are in German; new code, comments, commits
 and documentation are written in English, and existing German text is
 translated as it is touched. How f451 came about:
 [`docs/entwicklungschronik.md`](docs/entwicklungschronik.md).

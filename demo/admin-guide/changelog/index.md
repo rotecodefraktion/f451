@@ -16,12 +16,21 @@ what to do after an upgrade; how to upgrade is described in
 > This page is generated from [CHANGELOG.md](https://github.com/rotecodefraktion/f451/blob/main/CHANGELOG.md)
 > in the f451 repository. Changes belong there.
 
-## Unreleased
+## 1.5.1 — 2026-12-28
+
+A small fix for the edit lock, and the documentation for operators and
+developers in English. Nothing to do after upgrading.
 
 **Fixed**
 - Edit lock: closing and reopening the editor within a moment could remove the
   new lock, so others did not see for up to 45 seconds that the page was being
   edited.
+- Operations manual: the reindex after a restore needs a signed-in session as
+  well as the admin token; the `convert` service was missing from the overview.
+
+**Changed**
+- The operations manual ([deploy/BETRIEB.md](https://github.com/rotecodefraktion/f451/blob/main/deploy/BETRIEB.md)) and the
+  READMEs of the apps and packages are in English.
 
 ## 1.5.0 — 2026-12-28
 
@@ -627,9 +636,25 @@ f451 License 1.1 — PolyForm Shield 1.0.0 with additional conditions: free to
 use, change and share, also commercially; a separate license is needed only to
 sell f451 or offer it as a paid hosted service. See `LICENSE.md`.
 
+[1.5.1]: https://github.com/rotecodefraktion/f451/releases/tag/v1.5.1
+[1.5.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.5.0
+[1.4.1]: https://github.com/rotecodefraktion/f451/releases/tag/v1.4.1
 [1.4.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.4.0
+[1.3.2]: https://github.com/rotecodefraktion/f451/releases/tag/v1.3.2
 [1.3.1]: https://github.com/rotecodefraktion/f451/releases/tag/v1.3.1
 [1.3.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.3.0
+[1.2.16]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.16
+[1.2.15]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.15
+[1.2.14]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.14
+[1.2.13]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.13
+[1.2.12]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.12
+[1.2.11]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.11
+[1.2.10]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.10
+[1.2.9]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.9
+[1.2.8]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.8
+[1.2.7]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.7
+[1.2.6]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.6
+[1.2.5]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.5
 [1.2.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.0
 [1.1.1]: https://github.com/rotecodefraktion/f451/releases/tag/v1.1.1
 [1.1.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.1.0
