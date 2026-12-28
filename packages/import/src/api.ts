@@ -72,8 +72,13 @@ export class F451Api {
     return this.expect<TreeNode[]>(`/api/spaces/${space}/tree`, {}, [200])
   }
 
+  /** `GET /api/spaces`: the spaces the user can read. */
+  spaces(): Promise<Array<{ id: string; name: string; defaultLang: string }>> {
+    return this.expect('/api/spaces', {}, [200])
+  }
+
   raw(pageId: string): Promise<string> {
-    return this.expect<string>(`/api/pages/${pageId}/raw`, { expectText: true }, [200])
+    return this.expect<string>(`/api/pages/${encodeURIComponent(pageId)}/raw`, { expectText: true }, [200])
   }
 
   createPage(p: { space: string; title: string; parentId?: string }): Promise<{ id: string; path: string; baseSha: string; content: string }> {
@@ -81,29 +86,29 @@ export class F451Api {
   }
 
   async getDraft(pageId: string): Promise<{ baseSha: string; content: string } | null> {
-    const r = await this.call(`/api/pages/${pageId}/draft`)
+    const r = await this.call(`/api/pages/${encodeURIComponent(pageId)}/draft`)
     if (r.status === 404) return null
     if (r.status !== 200) throw new F451ApiError(`draft ${r.status}`, r.status, r.body)
     return r.body as { baseSha: string; content: string }
   }
 
   openDraft(pageId: string): Promise<{ baseSha: string; content: string }> {
-    return this.expect(`/api/pages/${pageId}/draft`, { method: 'POST' }, [200])
+    return this.expect(`/api/pages/${encodeURIComponent(pageId)}/draft`, { method: 'POST' }, [200])
   }
 
   putDraft(pageId: string, content: string, baseSha: string, message: string): Promise<{ newSha: string }> {
-    return this.expect(`/api/pages/${pageId}/draft`, { method: 'PUT', body: JSON.stringify({ content, baseSha, message }) }, [200])
+    return this.expect(`/api/pages/${encodeURIComponent(pageId)}/draft`, { method: 'PUT', body: JSON.stringify({ content, baseSha, message }) }, [200])
   }
 
   uploadMedia(pageId: string, name: string, bytes: Uint8Array, mime: string): Promise<{ path: string; markdown: string; kind: string }> {
     const form = new FormData()
     form.set('file', new File([bytes as Uint8Array<ArrayBuffer>], name, { type: mime }))
-    return this.expect(`/api/pages/${pageId}/draft/media`, { method: 'POST', body: form }, [200, 201])
+    return this.expect(`/api/pages/${encodeURIComponent(pageId)}/draft/media`, { method: 'POST', body: form }, [200, 201])
   }
 
   /** A file from the page's `_media/`, or null if it does not exist. */
   async media(pageId: string, name: string, ref: 'main' | 'draft'): Promise<Uint8Array | null> {
-    const res = await this.fetchImpl(`${this.baseUrl}/media/${pageId}/${encodeURIComponent(name)}?ref=${ref}`, {
+    const res = await this.fetchImpl(`${this.baseUrl}/media/${encodeURIComponent(pageId)}/${encodeURIComponent(name)}?ref=${ref}`, {
       headers: { authorization: `Bearer ${this.token}` },
     })
     if (res.status === 404) return null
@@ -112,15 +117,15 @@ export class F451Api {
   }
 
   async discardDraft(pageId: string): Promise<void> {
-    await this.expect(`/api/pages/${pageId}/draft`, { method: 'DELETE' }, [200, 204])
+    await this.expect(`/api/pages/${encodeURIComponent(pageId)}/draft`, { method: 'DELETE' }, [200, 204])
   }
 
   requestReview(pageId: string): Promise<{ number: number; url: string }> {
-    return this.expect(`/api/pages/${pageId}/review`, { method: 'POST', body: '{}' }, [200])
+    return this.expect(`/api/pages/${encodeURIComponent(pageId)}/review`, { method: 'POST', body: '{}' }, [200])
   }
 
   release(pageId: string, p: { bump: 'major' | 'minor' | 'patch'; note: string }): Promise<{ mergeSha: string }> {
-    return this.expect(`/api/pages/${pageId}/release`, { method: 'POST', body: JSON.stringify(p) }, [200])
+    return this.expect(`/api/pages/${encodeURIComponent(pageId)}/release`, { method: 'POST', body: JSON.stringify(p) }, [200])
   }
 
   async reorder(space: string, parentId: string | null, orderedIds: string[]): Promise<void> {

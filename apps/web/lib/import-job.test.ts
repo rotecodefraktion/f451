@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DEFAULT_WORD_FORM,
   eventHref,
+  exceedsUploadLimit,
+  fileImportForm,
+  idPatternValid,
+  importAvailable,
   isJobView,
+  parseImportOffer,
   nextState,
   progressPercent,
   reportFileName,
@@ -99,7 +105,87 @@ describe('storageKey and reportFileName', () => {
 
   it('names the report by job kind', () => {
     expect(reportFileName('import-bookstack')).toBe('import-report.md')
+    expect(reportFileName('import-file')).toBe('import-report.md')
     expect(reportFileName('export-bookstack')).toBe('export-report.md')
+  })
+})
+
+describe('parseImportOffer and importAvailable', () => {
+  it('reads the allow-list and the file import limit', () => {
+    const offer = parseImportOffer({ bookstack: ['https://a', 3], fileImport: { maxUploadMb: 200 } })
+    expect(offer).toEqual({ bookstack: ['https://a'], maxUploadMb: 200, office: false })
+    expect(importAvailable(offer)).toBe(true)
+  })
+  it('reads the Office flag of the file import', () => {
+    expect(parseImportOffer({ fileImport: { maxUploadMb: 200, office: true } }).office).toBe(true)
+    expect(parseImportOffer({ fileImport: { maxUploadMb: 200, office: 'yes' } }).office).toBe(false)
+  })
+  it('treats a missing or malformed file import as absent', () => {
+    expect(parseImportOffer({ bookstack: [] }).maxUploadMb).toBeNull()
+    expect(parseImportOffer({ fileImport: { maxUploadMb: '200' } }).maxUploadMb).toBeNull()
+    expect(parseImportOffer({ fileImport: { maxUploadMb: 0 } }).maxUploadMb).toBeNull()
+    expect(parseImportOffer(null)).toEqual({ bookstack: [], maxUploadMb: null, office: false })
+  })
+  it('offers the page with either source', () => {
+    expect(importAvailable({ bookstack: [], maxUploadMb: 50, office: false })).toBe(true)
+    expect(importAvailable({ bookstack: ['https://a'], maxUploadMb: null, office: false })).toBe(true)
+    expect(importAvailable({ bookstack: [], maxUploadMb: null, office: false })).toBe(false)
+  })
+})
+
+describe('exceedsUploadLimit', () => {
+  it('compares bytes against the limit in MiB', () => {
+    expect(exceedsUploadLimit(2 * 1024 * 1024, 2)).toBe(false)
+    expect(exceedsUploadLimit(2 * 1024 * 1024 + 1, 2)).toBe(true)
+  })
+})
+
+describe('fileImportForm', () => {
+  const opts = { format: 'obsidian' as const, parentId: ' p-1 ', update: true, release: false, dryRun: true }
+
+  it('carries the options as text fields and the file last', () => {
+    const form = fileImportForm(new Blob(['zip']), 'vault.zip', opts)
+    expect([...form.keys()]).toEqual(['format', 'parentId', 'update', 'release', 'dryRun', 'file'])
+    expect(form.get('format')).toBe('obsidian')
+    expect(form.get('parentId')).toBe('p-1')
+    expect(form.get('update')).toBe('true')
+    expect(form.get('release')).toBe('false')
+    expect(form.get('dryRun')).toBe('true')
+    const file = form.get('file')
+    expect(file).toBeInstanceOf(Blob)
+    expect((file as File).name).toBe('vault.zip')
+  })
+
+  it('sends the Word options of an office import; split options only with a split', () => {
+    const word = { ...DEFAULT_WORD_FORM, mainName: 'id' as const, idPattern: ' DOC-### ', numbering: false }
+    const plain = fileImportForm(new Blob(['x']), 'guide.docx', { ...opts, format: 'office', word })
+    expect([...plain.keys()]).toEqual([
+      'format', 'numbering', 'mainName', 'idPattern', 'idDisplay', 'parentId', 'update', 'release', 'dryRun', 'file',
+    ])
+    expect(plain.get('numbering')).toBe('false')
+    expect(plain.get('idPattern')).toBe('DOC-###')
+
+    const split = fileImportForm(new Blob(['x']), 'guide.docx', { ...opts, format: 'office', split: true, word })
+    expect(split.get('splitLevel')).toBe('1')
+    expect(split.get('subName')).toBe('chapter')
+    expect(split.get('toc')).toBe('true')
+    expect(split.get('tocDepth')).toBe('2')
+
+    const other = fileImportForm(new Blob(['x']), 'v.zip', { ...opts, word })
+    expect(other.has('numbering')).toBe(false)
+  })
+
+  it('checks an ID pattern like the API', () => {
+    expect(idPatternValid('DOC-###')).toBe(true)
+    expect(idPatternValid('DOC-FIXED')).toBe(true)
+    expect(idPatternValid('DOC/###')).toBe(false)
+    expect(idPatternValid('DOC-##-##')).toBe(false)
+    expect(idPatternValid('###')).toBe(false)
+  })
+
+  it('leaves out an empty parent', () => {
+    const form = fileImportForm(new Blob(['zip']), 'x.zip', { ...opts, parentId: '  ' })
+    expect(form.has('parentId')).toBe(false)
   })
 })
 

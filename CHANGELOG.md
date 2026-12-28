@@ -8,6 +8,69 @@ with a new major version.
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-28
+
+Import from Markdown folders, Obsidian vaults, HTML folders and Office files;
+export to Word, PowerPoint, Excel and PDF. No breaking changes to the HTTP API,
+the MCP tools, the page format or the configuration, and no database migration
+when coming from 1.3.x.
+
+**Operators, after upgrading:**
+1. The stack has a new service, `convert` (headless LibreOffice, image
+   `f451-convert`, about 1.2 GB, capped at 1 GB of memory). It starts with the
+   Compose files. To run without it, set `F451_CONVERT_URL` to an empty value;
+   Office import and file export are then off.
+2. Run `POST /admin/reindex` once, so that existing links to a heading keep
+   their anchor (#163).
+
+### Added
+- File import: `f451-import markdown` and `f451-import obsidian` import a
+  Markdown folder or an Obsidian vault (directory or ZIP) as drafts with
+  reviews, and the web import panel accepts the same as a ZIP upload (#90,
+  #92, #103). Wikilinks, embeds, callouts, highlights and tags are converted.
+  New route `POST /api/spaces/:space/import/file`; new optional setting
+  `F451_IMPORT_MAX_UPLOAD_MB` (default 200). See
+  [docs/import-export.md](docs/import-export.md).
+- File import: `f451-import html` and the format "HTML folder" in the import
+  panel import a folder or ZIP of HTML files (#92). Content comes from
+  `<main>`, `<article>` or `<body>`; relative links and media are resolved,
+  nothing is fetched. Notion moved to its own enhancement (#165).
+- Office import: `f451-import office` and the format "Office files" in the
+  import panel import Word, PowerPoint and Excel files (and the LibreOffice
+  formats), single or as a ZIP, with optional splitting into chapters, slides
+  and sheets (#88). A new `convert` service (headless LibreOffice, internal
+  network only) does the conversion; new setting `F451_CONVERT_URL`, and the
+  service reads `CONVERT_QUEUE`, `CONVERT_TIMEOUT_S`, `CONVERT_MAX_TIMEOUT_S`
+  and `CONVERT_MAX_MB`. `GET /api/import/instances` reports
+  `fileImport.office`. See [docs/import-export.md](docs/import-export.md).
+- Office export: a page, or a page with its subpages, as Word, PowerPoint, Excel
+  or PDF (#88). Button "Export as …" in the page view (instant download, up to
+  200 pages), target "File" in the import/export panel (background job, no page
+  limit), `f451-import export office` and the MCP tool `export_page`. New routes
+  `GET /api/pages/:id/export`, `POST /api/spaces/:space/export/file` and
+  `GET /api/jobs/:id/file`; uses the convert service of the Office import. See
+  [docs/import-export.md](docs/import-export.md).
+- Word import options (#172): keep or drop the outline numbers, name the main
+  page by title, file name or an own ID with a counter (`DOC-###`), split at
+  heading level 1–3, name the subpages four ways and add a table of contents
+  to the main page. In the panel under "Office files", as `f451-import office`
+  flags (`--no-numbering`, `--main-name`, `--id-pattern`, `--id-display`,
+  `--sub-name`, `--split-level`, `--no-toc`, `--toc-depth`) and as fields of
+  `POST /api/spaces/:space/import/file`. See
+  [docs/import-export.md](docs/import-export.md).
+- Office import: slides are imported as an image plus text — a rendered SVG of
+  each slide, then its text and notes (#177). The convert image now includes
+  `poppler-utils`.
+
+### Fixed
+- Wikilinks with an anchor (`[[Page#Heading]]`) keep the anchor (#163).
+- An import update finds pages whose title was changed at the source, so a
+  renamed page is updated in place instead of created again (#172).
+- Import and export handle pages without an `id` in the frontmatter; the export to
+  BookStack or a file answered "not known" for them.
+- A wikilink with an alias inside a table cell is written `[[id\|text]]`, so
+  the pipe no longer splits the cell.
+
 ## [1.3.1] — 2026-12-28
 
 Security patch: dependency updates only, no new features. Updating is
@@ -100,6 +163,10 @@ configuration beyond the new optional `F451_IMPORT_BOOKSTACK_URLS`.
 - Import jobs revoke their token when the API shuts down mid-run (#144); the
   import panel survives malformed job responses, and the editor retries a
   failed Mermaid load (#148).
+- Import: the text of raw HTML is read with an HTML parser, so markup that
+  hides a tag (`<<b>script>`) can no longer reach the Markdown as HTML; base
+  URLs are trimmed without a backtracking regular expression (CodeQL, #160,
+  #161).
 
 ## [1.2.15] — 2026-12-28
 
@@ -429,6 +496,7 @@ f451 License 1.1 — PolyForm Shield 1.0.0 with additional conditions: free to
 use, change and share, also commercially; a separate license is needed only to
 sell f451 or offer it as a paid hosted service. See `LICENSE.md`.
 
+[1.4.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.4.0
 [1.3.1]: https://github.com/rotecodefraktion/f451/releases/tag/v1.3.1
 [1.3.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.3.0
 [1.2.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.0

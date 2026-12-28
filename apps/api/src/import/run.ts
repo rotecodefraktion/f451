@@ -1,18 +1,36 @@
+import { randomUUID } from 'node:crypto'
+import { rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import {
   BookStackClient,
   F451Api,
+  collectExistingNames,
+  duplicateIdWarnings,
+  exportOffice,
   exportToBookStack,
   importTree,
   loadBookStackTree,
+  loadHtmlTree,
+  loadMarkdownFolderTree,
+  loadObsidianTree,
+  loadOfficeTree,
   renderExportReport,
   renderReport,
+  scanExisting,
   type BookStackSelector,
+  type Converter,
+  type ExistingScan,
+  type FileSource,
+  type ImportTree,
+  type WordOptions,
 } from '@f451/import'
 import { generateApiToken, generateSessionId, hashApiToken } from '../auth/crypto.js'
 import type { Db } from '../db/client.js'
 import { apiTokens } from '../db/schema.js'
+import { OFFICE_CONTENT_TYPES, renderOfficeExportReport, type OfficeFormat } from '../export/office.js'
 import type { JobEvent, JobProgress, JobResult, JobRun } from './jobs.js'
 
 /**
@@ -36,6 +54,8 @@ export interface RunDeps {
   bookstack: BookStackFactory
   /** Absolute f451 base URL for links in exported pages ('' when unset). */
   publicBaseUrl: string
+  /** Convert service client for `format=office`; null when `F451_CONVERT_URL` is unset. */
+  converter: Converter | null
 }
 
 interface RunCommon {
@@ -55,10 +75,50 @@ export interface ImportParams extends RunCommon {
   release: boolean
 }
 
+/** Import of an uploaded ZIP (Markdown folder or Obsidian vault). The archive
+ *  is already validated (`zipSource`); `cleanup` removes the upload's temp
+ *  file and runs when the job ends, whatever the outcome. */
+export interface FileImportParams {
+  userId: string
+  space: string
+  format: 'markdown' | 'obsidian' | 'html' | 'office'
+  /** `office` only: split text at H1, one page per slide and sheet. */
+  split?: boolean
+  /** `office` only: language of generated names (the space's language). */
+  lang?: 'de' | 'en'
+  /** `office` only: options for text documents (validated by the route). */
+  text?: Partial<WordOptions>
+  source: FileSource
+  /** File name of the upload; marks the pages as coming from this source. */
+  origin?: string
+  cleanup: () => Promise<void>
+  parentId?: string
+  update: boolean
+  release: boolean
+  dryRun: boolean
+}
+
 export interface ExportParams extends RunCommon {
   pageId?: string
   bookId?: number
 }
+
+/** Office export of a page (and its subpages) to a temp file (spec 2026-10-16-office-export §4). */
+export interface ExportFileParams {
+  userId: string
+  space: string
+  pageId: string
+  subpages: boolean
+  format: OfficeFormat
+}
+
+export interface ExportFileDeps extends Pick<RunDeps, 'db' | 'selfFetch' | 'publicBaseUrl'> {
+  /** Convert client whose `fetch` outlasts the job's conversion timeout. */
+  converter: Converter
+}
+
+/** Per-conversion timeout the job passes to the convert service. */
+export const EXPORT_JOB_TIMEOUT_S = 600
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_MEDIA_BYTES = 10 * 1024 * 1024
@@ -180,28 +240,100 @@ export function importRun(deps: RunDeps, p: ImportParams): JobRun {
         maxBytes: MAX_MEDIA_BYTES,
         signal,
       })
-      const report = await importTree(
-        tree,
-        { space: p.space, ...(p.parentId ? { parentId: p.parentId } : {}) },
-        f451,
-        { update: p.update, release: p.release, dryRun: p.dryRun, signal },
-        (e) => {
-          if (e.kind === 'start') progress.start(e.pages)
-          else if (e.kind === 'phase') progress.phase(e.phase)
-          else if (e.kind === 'page') pageEvent(progress, e, importEventLink(e, p))
-        },
-      )
-      return {
-        report: renderReport(report),
-        counts: {
-          created: report.created.length,
-          updated: report.updated.length,
-          skipped: report.skipped.length,
-          failed: report.failed.length,
-          cancelled: report.cancelled.length,
-        },
-      }
+      return writeTree(tree, f451, p, signal, progress)
     })
+  }
+}
+
+/** Writes a loaded tree through the API (drafts and reviews) and turns the
+ *  writer's report into the job result. Shared by all import runners. */
+async function writeTree(
+  tree: ImportTree,
+  f451: F451Api,
+  p: { space: string; parentId?: string; update: boolean; release: boolean; dryRun: boolean; origin?: string },
+  signal: AbortSignal,
+  progress: JobProgress,
+  existing?: ExistingScan,
+): Promise<JobResult> {
+  const report = await importTree(
+    tree,
+    { space: p.space, ...(p.parentId ? { parentId: p.parentId } : {}) },
+    f451,
+    {
+      update: p.update,
+      release: p.release,
+      dryRun: p.dryRun,
+      signal,
+      ...(p.origin ? { origin: p.origin } : {}),
+      ...(existing ? { existing } : {}),
+    },
+    (e) => {
+      if (e.kind === 'start') progress.start(e.pages)
+      else if (e.kind === 'phase') progress.phase(e.phase)
+      else if (e.kind === 'page') pageEvent(progress, e, importEventLink(e, p))
+    },
+  )
+  return {
+    report: renderReport(report),
+    counts: {
+      created: report.created.length,
+      updated: report.updated.length,
+      skipped: report.skipped.length,
+      failed: report.failed.length,
+      cancelled: report.cancelled.length,
+    },
+  }
+}
+
+export function fileImportRun(deps: RunDeps, p: FileImportParams): JobRun {
+  return async (signal, progress, jobId): Promise<JobResult> => {
+    try {
+      return await withJobToken(deps.db, p.userId, 'write', jobId, async (token) => {
+        const f451 = new F451Api('http://internal', token, deps.selfFetch)
+        progress.phase('reading')
+        // The loaders take no signal (the archive is local); a cancel while
+        // reading takes effect in importTree, which reports the pages as cancelled.
+        let tree: ImportTree
+        // Read once and handed on to the writer.
+        let scan: ExistingScan | undefined
+        if (p.format === 'office') {
+          if (!deps.converter) throw new Error('The convert service is not configured.')
+          // Conversions run one by one; a cancel stops before the next file.
+          try {
+            // An own ID continues the counter of the target space.
+            if (p.text?.mainName === 'id') scan = await scanExisting(f451, p.space, p.parentId)
+            const existing = scan ? collectExistingNames(scan, p.origin) : undefined
+            tree = await loadOfficeTree(p.source, {
+              converter: deps.converter,
+              split: p.split === true,
+              lang: p.lang ?? 'de',
+              ...(p.text ? { text: p.text } : {}),
+              ...(existing ?? {}),
+              signal,
+            })
+          } catch (err) {
+            // The loader throws when cancelled between two conversions; the
+            // registry turns a settled job with an aborted signal into `cancelled`.
+            if (signal.aborted) return { report: '# Import report\n\nCancelled while converting.\n', counts: { cancelled: 0 } }
+            throw err
+          }
+          // Concurrent runs with the same pattern may have drawn the same ID.
+          if (scan && p.text?.idPattern) {
+            tree.warnings = await duplicateIdWarnings(f451, p.space, tree, scan, p.text.idPattern, p.origin)
+          }
+        } else {
+          tree =
+            p.format === 'obsidian'
+              ? await loadObsidianTree(p.source)
+              : p.format === 'html'
+                ? await loadHtmlTree(p.source)
+                : await loadMarkdownFolderTree(p.source)
+        }
+        return writeTree(tree, f451, p, signal, progress, scan)
+      })
+    } finally {
+      await p.cleanup()
+    }
   }
 }
 
@@ -238,5 +370,52 @@ export function exportRun(deps: RunDeps, p: ExportParams): JobRun {
         },
       }
     })
+  }
+}
+
+const EXPORT_CANCELLED: JobResult = { report: '# Export report\n\nCancelled.\n', counts: { cancelled: 0 } }
+
+/**
+ * Background Office export: no page limit, the long conversion timeout, the
+ * result written to `os.tmpdir()/f451-export-<uuid>`. The registry owns
+ * the file from settlement on. A cancel stops before the conversion; one that
+ * arrives during the conversion still leaves no file behind.
+ */
+export function exportFileRun(deps: ExportFileDeps, p: ExportFileParams): JobRun {
+  return async (signal, progress, jobId): Promise<JobResult> => {
+    progress.phase('exporting')
+    let out: Awaited<ReturnType<typeof exportOffice>>
+    try {
+      out = await withJobToken(deps.db, p.userId, 'read', jobId, (token) =>
+        exportOffice(new F451Api('http://internal', token, deps.selfFetch), deps.converter, {
+          space: p.space,
+          pageId: p.pageId,
+          subpages: p.subpages,
+          format: p.format,
+          publicBaseUrl: deps.publicBaseUrl,
+          timeoutS: EXPORT_JOB_TIMEOUT_S,
+          signal,
+        }),
+      )
+    } catch (err) {
+      // exportOffice throws the abort reason when cancelled between pages or
+      // before the conversion; the registry marks the job `cancelled`.
+      if (signal.aborted) return EXPORT_CANCELLED
+      throw err
+    }
+    if (signal.aborted) return EXPORT_CANCELLED
+
+    const path = join(tmpdir(), `f451-export-${randomUUID()}`)
+    try {
+      await writeFile(path, out.file)
+    } catch (err) {
+      await rm(path, { force: true }).catch(() => undefined)
+      throw err
+    }
+    return {
+      report: renderOfficeExportReport(out.fileName, out.report),
+      counts: { pages: out.report.pages },
+      file: { path, name: out.fileName, contentType: OFFICE_CONTENT_TYPES[p.format] },
+    }
   }
 }

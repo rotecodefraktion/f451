@@ -10,7 +10,11 @@
 
 import { wikiPageHref, wikiPageReviewHref } from './urls'
 
-export type JobKind = 'import-bookstack' | 'export-bookstack'
+export type JobKind = 'import-bookstack' | 'import-file' | 'export-bookstack' | 'export-file'
+
+/** Formats of the Office export (f451#88); the order is the display order. */
+export const EXPORT_FORMATS = ['docx', 'pptx', 'xlsx', 'pdf'] as const
+export type ExportFormat = (typeof EXPORT_FORMATS)[number]
 export type JobStatus = 'running' | 'done' | 'failed' | 'cancelled'
 
 export interface JobEvent {
@@ -93,7 +97,128 @@ export function progressPercent(view: JobView): number {
 
 /** File name for the "Download report" button. */
 export function reportFileName(kind: JobView['kind']): string {
-  return kind === 'import-bookstack' ? 'import-report.md' : 'export-report.md'
+  return kind === 'export-bookstack' || kind === 'export-file' ? 'export-report.md' : 'import-report.md'
+}
+
+/** What `GET /api/import/instances` offers: the BookStack allow-list and,
+ *  if the API supports it, the file import with its upload limit. */
+export interface ImportOffer {
+  bookstack: string[]
+  /** Upload limit in MB; null → this API has no file import. */
+  maxUploadMb: number | null
+  /** The API has a convert service: Office files can be imported. */
+  office: boolean
+}
+
+/** Reads an answer of `GET /api/import/instances` defensively (unknown
+ *  fields ignored, malformed ones treated as absent). */
+export function parseImportOffer(body: unknown): ImportOffer {
+  const b = body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
+  const bookstack = Array.isArray(b.bookstack) ? b.bookstack.filter((u): u is string => typeof u === 'string') : []
+  const file = b.fileImport && typeof b.fileImport === 'object' ? (b.fileImport as Record<string, unknown>) : null
+  const mb = file?.maxUploadMb
+  const maxUploadMb = typeof mb === 'number' && Number.isFinite(mb) && mb > 0 ? mb : null
+  return { bookstack, maxUploadMb, office: maxUploadMb !== null && file?.office === true }
+}
+
+/** Whether the import page and its sidebar link are offered at all. */
+export function importAvailable(offer: ImportOffer): boolean {
+  return offer.bookstack.length > 0 || offer.maxUploadMb !== null
+}
+
+/** Client-side size check before the upload (the API checks again → 413). */
+export function exceedsUploadLimit(bytes: number, maxUploadMb: number): boolean {
+  return bytes > maxUploadMb * 1024 * 1024
+}
+
+export type FileFormat = 'markdown' | 'obsidian' | 'html' | 'office'
+
+/** Office extensions the `office` format accepts besides a ZIP
+ *  (mirrors `OFFICE_EXTENSIONS` of `@f451/import`). */
+export const OFFICE_ACCEPT = '.docx,.doc,.odt,.rtf,.pptx,.ppt,.odp,.xlsx,.xls,.ods'
+
+/** `accept` attribute of the file input for a format. */
+export function fileAccept(format: FileFormat): string {
+  return format === 'office' ? `.zip,application/zip,${OFFICE_ACCEPT}` : '.zip,application/zip'
+}
+
+/** Word options of the panel (`office` only); the API validates them again. */
+export interface WordFormOptions {
+  numbering: boolean
+  mainName: 'title' | 'file' | 'id'
+  idPattern: string
+  idDisplay: 'id' | 'id-title'
+  subName: 'chapter' | 'title-chapter' | 'key-chapter' | 'key-number'
+  splitLevel: '1' | '2' | '3'
+  toc: boolean
+  tocDepth: '1' | '2' | '3'
+}
+
+export const DEFAULT_WORD_FORM: WordFormOptions = {
+  numbering: true,
+  mainName: 'title',
+  idPattern: '',
+  idDisplay: 'id-title',
+  subName: 'chapter',
+  splitLevel: '1',
+  toc: true,
+  tocDepth: '2',
+}
+
+/** Same rule as the API: 1–40 of letters, digits, `- _ .`, space and `#`, at
+ *  most one run of `#`, and at least one character besides `#` and space. */
+export function idPatternValid(pattern: string): boolean {
+  return (
+    /^[A-Za-z0-9\-_. #]{1,40}$/.test(pattern) &&
+    (pattern.match(/#+/g) ?? []).length <= 1 &&
+    /[^#\s]/.test(pattern)
+  )
+}
+
+export interface FileImportOptions {
+  format: FileFormat
+  /** `office` only: split text at H1, one page per slide and sheet. */
+  split?: boolean
+  /** `office` only: options for text documents. */
+  word?: WordFormOptions
+  parentId: string
+  update: boolean
+  release: boolean
+  dryRun: boolean
+}
+
+/**
+ * Multipart body for `POST /api/spaces/:space/import/file`. The text fields
+ * come before the file part: `@fastify/multipart`'s `req.file()` only sees
+ * the fields that precede the file in the stream.
+ */
+export function fileImportForm(file: Blob, fileName: string, opts: FileImportOptions): FormData {
+  const form = new FormData()
+  form.append('format', opts.format)
+  if (opts.format === 'office' && opts.split) form.append('split', '1')
+  if (opts.format === 'office' && opts.word) {
+    const w = opts.word
+    form.append('numbering', String(w.numbering))
+    form.append('mainName', w.mainName)
+    if (w.mainName === 'id') {
+      form.append('idPattern', w.idPattern.trim())
+      form.append('idDisplay', w.idDisplay)
+    }
+    // Only meaningful (and only accepted) with a split.
+    if (opts.split) {
+      form.append('splitLevel', w.splitLevel)
+      form.append('subName', w.subName)
+      form.append('toc', String(w.toc))
+      if (w.toc) form.append('tocDepth', w.tocDepth)
+    }
+  }
+  const parent = opts.parentId.trim()
+  if (parent) form.append('parentId', parent)
+  form.append('update', String(opts.update))
+  form.append('release', String(opts.release))
+  form.append('dryRun', String(opts.dryRun))
+  form.append('file', file, fileName)
+  return form
 }
 
 /** Link for one event's page, as the API decided it (`JobEvent.link`). */
