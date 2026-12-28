@@ -4,6 +4,7 @@
 import { markdownProcessor, matchAlertBlockquote, parseImageAltSize } from '@f451/markdown'
 import { withoutLeadHeading } from '../../export/bookstack/html.js'
 import { rasterizeSvg } from '../../export/bookstack/raster.js'
+import { stripTags } from '../../strip-tags.js'
 import { exportLinks, isDiagram, mediaName, pageMedia, type ExportContext, type ExportLinks } from './links.js'
 import type { ExportPageSource } from './load.js'
 import { base64, escapeXml, odfPreservedText, tag } from './xml.js'
@@ -83,7 +84,7 @@ function plain(nodes: MNode[] | undefined): string {
       if (n.type === 'image') return n.alt ?? ''
       if (n.type === 'break') return ' '
       if (n.type === 'footnoteReference') return `[${n.label ?? n.identifier ?? ''}]`
-      if (n.type === 'html') return (n.value ?? '').replace(/<[^>]*>/g, '')
+      if (n.type === 'html') return stripTags(n.value ?? '')
       if (typeof n.value === 'string') return n.value
       return plain(n.children)
     })
@@ -272,7 +273,7 @@ class PageScope {
           out += escapeXml(parseImageAltSize(n.alt)?.alt ?? n.alt ?? '')
           break
         case 'html':
-          out += escapeXml((n.value ?? '').replace(/<[^>]*>/g, ''))
+          out += escapeXml(stripTags(n.value ?? ''))
           break
         default:
           if (typeof n.value === 'string') out += escapeXml(n.value)
@@ -424,7 +425,7 @@ class PageScope {
         return
       }
       case 'html': {
-        const text = (node.value ?? '').replace(/<[^>]*>/g, '').trim()
+        const text = stripTags(node.value ?? '').trim()
         if (text) this.pushText(slide, this.paragraph(escapeXml(text)), estimateLines(text))
         return
       }

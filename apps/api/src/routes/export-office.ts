@@ -127,7 +127,7 @@ async function readableSpace(deps: ExportOfficeDeps, userId: string, pageId: str
  *  reads; a session caller gets a short-lived read token instead. */
 function callerToken(req: FastifyRequest): string | null {
   if (req.apiTokenScope == null) return null
-  const match = /^Bearer\s+(.+)$/.exec(req.headers.authorization ?? '')
+  const match = /^Bearer\s+(\S.*)$/.exec(req.headers.authorization ?? '')
   return match ? match[1]! : null
 }
 

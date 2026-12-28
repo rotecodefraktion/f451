@@ -2,6 +2,7 @@
 // (`document.fods`), which the convert service turns into xlsx (spec §3 Excel).
 
 import { markdownProcessor } from '@f451/markdown'
+import { stripTags } from '../../strip-tags.js'
 import type { ExportPageSource } from './load.js'
 import { escapeXml, tag } from './xml.js'
 
@@ -104,7 +105,7 @@ function plain(nodes: MNode[] | undefined): string {
     .map((n) => {
       if (n.type === 'wikiLink') return n.data?.alias ?? n.value ?? ''
       if (n.type === 'break') return ' '
-      if (n.type === 'html') return (n.value ?? '').replace(/<[^>]*>/g, '')
+      if (n.type === 'html') return stripTags(n.value ?? '')
       if (typeof n.value === 'string') return n.value
       return plain(n.children)
     })
