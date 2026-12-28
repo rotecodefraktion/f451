@@ -155,7 +155,7 @@ production, see below.
 ## Container images
 
 Every release publishes the images `ghcr.io/rotecodefraktion/f451-web`,
-`f451-api` and `f451-mcp` (tags `1.0.0`, `1.0`, `latest`). To run a release
+`f451-api`, `f451-mcp` and (from 1.4.0) `f451-convert` (tags `1.0.0`, `1.0`, `latest`). To run a release
 without building, use `deploy/wiki/docker-compose.registry.yml` with
 `F451_REGISTRY=ghcr.io/rotecodefraktion` and `F451_TAG=1.0.0`. Changes are
 listed in [`CHANGELOG.md`](CHANGELOG.md).

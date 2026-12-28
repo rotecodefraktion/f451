@@ -1,6 +1,6 @@
 # Überlagerung für den Serverbetrieb: Images ZIEHEN statt bauen.
 #
-# `docker-compose.yml` baut `web`, `api` und `mcp` aus dem Quellbaum — richtig
+# `docker-compose.yml` baut `web`, `api`, `mcp` und `convert` aus dem Quellbaum — richtig
 # für die Entwicklungsmaschine, falsch für einen Server: Der Next.js-Build ist
 # der teuerste Schritt des Stacks, und eine 2-vCPU-VM soll ihn nicht tragen.
 # Gebaut wird deshalb einmal in der Pipeline, der Server zieht nur noch.
@@ -38,4 +38,8 @@ services:
 
   mcp:
     image: ${F451_REGISTRY:?F451_REGISTRY fehlt}/f451-mcp:${F451_TAG:?F451_TAG fehlt}
+    pull_policy: always
+
+  convert:
+    image: ${F451_REGISTRY:?F451_REGISTRY fehlt}/f451-convert:${F451_TAG:?F451_TAG fehlt}
     pull_policy: always
