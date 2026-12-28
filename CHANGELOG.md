@@ -24,6 +24,15 @@ with a new major version.
   session only, API tokens get a 403). Migration `0016`. Both live only in
   Postgres, see [deploy/BETRIEB.md](deploy/BETRIEB.md).
 
+### Changed
+- Graph view redesigned (#98): nodes are coloured by folder, tag or status and
+  keep their shape for the status; pointing at a page lights up its neighbours,
+  titles appear while zooming in, and a selected page can be shown with its
+  neighbourhood only. Edge types, folders and unconnected pages can be hidden.
+  The graph in the info panel looks the same, shows one or two steps and opens
+  the large one at that page. Both graph endpoints return `folders`
+  additionally. New theme tokens `--graph-1` to `--graph-6`.
+
 ## [1.4.0] — 2026-12-28
 
 Import from Markdown folders, Obsidian vaults, HTML folders and Office files;

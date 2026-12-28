@@ -46,6 +46,13 @@ describe('miniGraphModel', () => {
     expect(model.more).toBe(3)
   })
 
+  it('leaves out edges between pages of the same distance', () => {
+    const graph = fix(2, 1)
+    graph.edges.push(edge('n0', 'n1'), edge('n0-0', 'n1-0'))
+    expect(miniGraphModel(graph, 'c', 1)!.edges).toHaveLength(2)
+    expect(miniGraphModel(graph, 'c', 2)!.edges).toHaveLength(4)
+  })
+
   it('depth 2: 30 nodes at most, every one connected to the rest', () => {
     const model = miniGraphModel(fix(15, 4), 'c', 2)!
     expect(model.nodes).toHaveLength(30)

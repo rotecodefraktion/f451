@@ -229,7 +229,7 @@ export function createGraphRenderer(svg: SVGSVGElement, options: GraphRendererOp
         width: node.textWidth,
         rank: (important ? 10_000 : 0) + (isNear ? 1_000 : 0) + node.degree,
         opacity: !node.lit ? 0 : wanted ? 1 : Math.min(1, (k * (1 + node.degree * 0.13) - 1.05) * 2.2),
-        avoidDots: !mini && !important && !isNear,
+        avoidDots: !important && !isNear,
       }
     })
     const dots = nodes
@@ -272,7 +272,7 @@ export function createGraphRenderer(svg: SVGSVGElement, options: GraphRendererOp
 
   function fit(animated: boolean) {
     viewTaken = false
-    const opts = mini ? { padX: 44, padY: 26, maxZoom: 1.5 } : { padX: 70, padY: 60, maxZoom: 1.7, right: rightInset() }
+    const opts = mini ? { padX: 22, padY: 28, maxZoom: 1.5 } : { padX: 70, padY: 60, maxZoom: 2.6, right: rightInset() }
     moveTo(fitView(nodes, size, opts), animated)
   }
 

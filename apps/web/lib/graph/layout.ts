@@ -57,8 +57,9 @@ export function createSimulation<B extends Body>(bodies: B[], springs: Spring<B>
     .force('charge', forceManyBody<B>().strength(mini ? -170 : -190).distanceMax(420))
     .force('collide', forceCollide<B>((b) => b.radius + (mini ? 9 : 7)))
     // Pages without a connection are pulled in harder, else they drift away.
-    .force('x', forceX<B>(0).strength((b) => (mini ? 0.06 : b.degree > 0 ? 0.055 : 0.22)))
-    .force('y', forceY<B>(0).strength((b) => (mini ? 0.12 : b.degree > 0 ? 0.085 : 0.3)))
+    // The mini graph is taller than wide.
+    .force('x', forceX<B>(0).strength((b) => (mini ? 0.12 : b.degree > 0 ? 0.055 : 0.22)))
+    .force('y', forceY<B>(0).strength((b) => (mini ? 0.06 : b.degree > 0 ? 0.085 : 0.3)))
 }
 
 /** Synchronous ticks: 260 for a normal space, fewer for a large one, because

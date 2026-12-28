@@ -17,8 +17,9 @@ export interface MiniGraphModel extends GraphData {
 /**
  * The part of a neighbourhood the mini graph draws: the best connected pages
  * first, ties by title. Depth 2 starts from the same neighbours as depth 1 and
- * fills up with pages linked to one already shown, so nothing floats
- * unconnected. `null` without any neighbour.
+ * fills up with pages linked to one of them, so nothing floats unconnected.
+ * Edges between two pages of the same distance are left out: in the narrow rail
+ * they only tangle what the graph is about. `null` without any neighbour.
  */
 export function miniGraphModel(graph: GraphData, centerId: string, depth: MiniDepth): MiniGraphModel | null {
   const pages = new Map(graph.nodes.map((n) => [n.id, n]))
@@ -37,16 +38,17 @@ export function miniGraphModel(graph: GraphData, centerId: string, depth: MiniDe
     for (const id of direct) for (const other of neighbours.get(id)!) within.add(other)
     within.delete(centerId)
     reachable = within.size
-    const linkedToKept = (id: string) => [...neighbours.get(id)!].some((other) => kept.has(other))
+    const linkedToKept = (id: string) => [...neighbours.get(id)!].some((other) => direct.has(other) && kept.has(other))
     while (kept.size < MAX_NODES) {
       const next = ranked.find((id) => within.has(id) && !kept.has(id) && linkedToKept(id))
       if (next === undefined) break
       kept.add(next)
     }
   }
+  const distance = (id: string) => (id === centerId ? 0 : direct.has(id) ? 1 : 2)
   return {
     nodes: graph.nodes.filter((n) => kept.has(n.id)),
-    edges: graph.edges.filter((e) => e.from !== e.to && kept.has(e.from) && kept.has(e.to)),
+    edges: graph.edges.filter((e) => kept.has(e.from) && kept.has(e.to) && distance(e.from) !== distance(e.to)),
     more: reachable - (kept.size - 1),
   }
 }
