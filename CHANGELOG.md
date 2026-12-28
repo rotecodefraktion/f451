@@ -6,6 +6,21 @@ All notable changes to f451. The format follows
 to the HTTP API, the MCP tools, the page format or the configuration only come
 with a new major version.
 
+## [1.2.15] — 2026-12-28
+
+Security patch: dependency updates only, no new features. Updating is
+recommended for every installation. No breaking changes to the HTTP API, the
+page format or the configuration, and no database migration.
+
+### Security
+- Dependencies with known vulnerabilities raised, among them Next.js, Fastify,
+  the MCP SDK, zod, tiptap, undici and sharp. `pnpm audit` reports no known
+  vulnerabilities as of 2026-12-28.
+
+### Changed
+- MCP tools: error texts for invalid input are now one-line messages instead of
+  a JSON list, and `list_spaces` accepts a call without `arguments`.
+
 ## [1.2.14] — 2026-10-10
 
 No breaking changes to the API, the MCP tools, the page format or the
