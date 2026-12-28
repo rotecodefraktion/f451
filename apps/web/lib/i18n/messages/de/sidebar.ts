@@ -32,8 +32,8 @@ export const sidebar = {
       desc: 'Zeigt als Netz, welche Seiten aufeinander verweisen.',
     },
     tags: {
-      label: 'Schlagworte',
-      desc: 'Seiten nach Schlagworten durchstöbern.',
+      label: 'Tags',
+      desc: 'Seiten nach Tags durchstöbern.',
     },
     report: {
       label: 'Verweis-Report',

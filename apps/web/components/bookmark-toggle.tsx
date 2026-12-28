@@ -53,7 +53,14 @@ export function BookmarkToggle({ pageId, bookmarked }: BookmarkToggleProps) {
           {t('bookmarks.error')}
         </span>
       ) : null}
-      <button type="button" className="btn" aria-pressed={pressed} onClick={onClick}>
+      {/* `aria-label`: on the phone only the star is visible (61-lese.css). */}
+      <button
+        type="button"
+        className="btn bookmark-toggle"
+        aria-label={t('bookmarks.toggle')}
+        aria-pressed={pressed}
+        onClick={onClick}
+      >
         <svg
           viewBox="0 0 24 24"
           fill={pressed ? 'currentColor' : 'none'}
@@ -63,7 +70,7 @@ export function BookmarkToggle({ pageId, bookmarked }: BookmarkToggleProps) {
         >
           <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z" strokeLinejoin="round" />
         </svg>
-        {t('bookmarks.toggle')}
+        <span>{t('bookmarks.toggle')}</span>
       </button>
     </>
   )
