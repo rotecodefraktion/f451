@@ -135,6 +135,9 @@ importers:
       '@f451/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@fastify/rate-limit':
+        specifier: ^11.1.0
+        version: 11.1.0
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.3
         version: 1.32.3(zod@4.6.7)
