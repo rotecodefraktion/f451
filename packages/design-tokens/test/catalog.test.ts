@@ -101,15 +101,23 @@ describe('Katalog gegen den Referenzentwurf', () => {
       '--diagram-corner-arc',
       '--diagram-font-family',
       '--diagram-font-size',
+      // Category colours of the graph (#98): the mockup has no graph.
+      '--graph-1',
+      '--graph-2',
+      '--graph-3',
+      '--graph-4',
+      '--graph-5',
+      '--graph-6',
     ])
-    expect(tokenNames).toHaveLength(150)
+    expect(tokenNames).toHaveLength(156)
   })
 
   it('teilt sie auf die Ebenen der Token-Architektur auf', () => {
     // Zahlen aus 2026-07-26-themefaehigkeit-design.md, „Bestandsaufnahme" —
     // die Struktur-Ebene trägt die drei Nachträge (67 + 3), dazu je Ebene die
-    // Diagramm-Tokens (Theme 21 + 12 Farben, Struktur 70 + 14 Maße).
-    expect(namesOfLevel('theme')).toHaveLength(33)
+    // Diagramm-Tokens (Theme 21 + 12 Farben, Struktur 70 + 14 Maße) and the
+    // six category colours of the graph on the theme level (#98).
+    expect(namesOfLevel('theme')).toHaveLength(39)
     expect(namesOfLevel('derived')).toHaveLength(13)
     expect(namesOfLevel('structure')).toHaveLength(102)
     expect(namesOfLevel('switch')).toHaveLength(2)
@@ -135,6 +143,7 @@ describe('Katalog gegen den Referenzentwurf', () => {
       Rahmen: 5,
       Anzeigeschalter: 2,
       Diagramme: 26,
+      Graph: 6,
     }
     const gezaehlt = {} as Record<TokenGroup, number>
     for (const n of tokenNames) gezaehlt[catalog[n].group] = (gezaehlt[catalog[n].group] ?? 0) + 1
@@ -143,7 +152,7 @@ describe('Katalog gegen den Referenzentwurf', () => {
 })
 
 describe('Positivliste der Themefähigkeit', () => {
-  it('hält die Bilanz 140 setzbar / 10 gesperrt', () => {
+  it('hält die Bilanz 146 setzbar / 10 gesperrt', () => {
     // 84 aus dem Entwurf, dazu die beiden Nachträge der
     // Gliederungsnummerierung und der Diagrammrahmen — alle drei setzbar,
     // denn genau das ist ihr Zweck. Ebenso die 26 Diagramm-Tokens: Der Sinn
@@ -151,9 +160,10 @@ describe('Positivliste der Themefähigkeit', () => {
     // dass jemand Code anfasst (Nutzergeschichte 17). Dazu die neun
     // Korridor-Tokens (Zeilenlänge, Rasterbreiten, Bedienelementhöhe): setzbar
     // nur innerhalb ihrer `range`. Since 1.2.8 (f451#63) also the margin-note
-    // width and gap, and the --marginalia switch.
+    // width and gap, and the --marginalia switch. Plus the six category
+    // colours of the graph (#98).
     const setzbar = tokenNames.filter((n) => catalog[n].settable)
-    expect(setzbar).toHaveLength(140)
+    expect(setzbar).toHaveLength(146)
     expect(tokenNames.length - setzbar.length).toBe(10)
   })
 

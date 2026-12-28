@@ -112,7 +112,7 @@ async function readBranchFile(request: APIRequestContext, state: StackState, pat
 
 async function login(page: Page): Promise<void> {
   await page.goto('/wiki')
-  await page.getByRole('link', { name: /Mit Microsoft Entra anmelden/i }).click()
+  await page.locator('a[href^="/auth/login"]').click()
   await page.waitForURL(new RegExp(`/wiki/${SPACE}`))
 }
 
@@ -172,7 +172,7 @@ test.afterAll(async () => {
 
 test('Login', async () => {
   await login(page)
-  await expect(page.locator('button.avatar')).toBeVisible()
+  await expect(page.locator('button.avatar:visible')).toBeVisible()
 })
 
 test('Flow 1: Leseansicht — Diagramm rendert als normales Bild, kein Editor-Node', async () => {

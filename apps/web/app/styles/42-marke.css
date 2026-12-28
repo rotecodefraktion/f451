@@ -99,10 +99,7 @@
    Nicht uebernommen und warum:
      `.trigger` (62-editor.css) ist keine Marke, sondern die Auszeichnung
      der gerade getippten Zeichen (`/`, `[[`) im Textfluss — eine
-     Inline-Dekoration ohne Zustand.
-     `.canvas .hint` (65-graph.css) ist die Ableseleiste der Zeichenflaeche
-     („N Knoten · M Kanten · Space"), kein Zustandstraeger; die
-     Bestandsaufnahme §5.2 ordnet sie folgerichtig nicht dem Chip zu. */
+     Inline-Dekoration ohne Zustand. */
 /* Switch pattern (Bausteine): one rule per value sets private `--_…`
    properties on the carrier (`<html>` or the preview stage, no `html` prefix);
    the block reads them with the Editorial value as `var()` fallback. A carrier

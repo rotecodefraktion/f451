@@ -22,6 +22,10 @@ export const sidebar: Messages['sidebar'] = {
       label: 'Graph view',
       desc: 'Shows as a network which pages link to each other.',
     },
+    tags: {
+      label: 'Tags',
+      desc: 'Browse pages by their tags.',
+    },
     report: {
       label: 'Link report',
       desc: 'Finds broken links and pages nothing points to.',

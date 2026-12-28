@@ -217,3 +217,18 @@ describe('buildResolveLink', () => {
     })
   })
 })
+
+describe('LinkResolver: slashes at the end of a target', () => {
+  const resolver = new LinkResolver([{ id: 'dep', path: 'ops/dep/index.md', title: 'Deployment' }])
+
+  it('ignores them', () => {
+    expect(resolver.resolve('ops/dep//', 'wikilink', 'index.md')).toBe('dep')
+    expect(resolver.resolveRelation('ops/dep/')).toBe('dep')
+  })
+
+  it('handles a long inner run in linear time', { timeout: 2000 }, () => {
+    const target = `a${'/'.repeat(500_000)}b`
+    expect(resolver.resolve(target, 'wikilink', 'index.md')).toBeNull()
+    expect(resolver.resolveRelation(target)).toBeNull()
+  })
+})

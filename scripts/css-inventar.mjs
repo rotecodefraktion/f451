@@ -132,10 +132,11 @@ for (const root of MARKUP_ROOTS) {
 //     `.glyph`) oder es sind Variantennamen, die nur zusammen mit ihrer
 //     Grundklasse auftreten.
 // (2) VON FREMDCODE GESETZT — sie stehen nicht im JSX, sondern werden von
-//     Tiptap/ProseMirror (Knoten-Ansichten, `packages/editor`), vom
-//     Markdown-Renderer (`packages/markdown/src/render.ts`) oder von der
-//     Graph-Zeichnung (`attr('class', …)` in `lib/graph/`) erzeugt. Sie zu
-//     loeschen waere ein Fehler; sie hier zu melden waere Rauschen.
+//     Tiptap/ProseMirror (Knoten-Ansichten, `packages/editor`) oder vom
+//     Markdown-Renderer (`packages/markdown/src/render.ts`) erzeugt. Sie zu
+//     loeschen waere ein Fehler; sie hier zu melden waere Rauschen. The graph
+//     renderer (`lib/graph/renderer.ts`) needs no entry: it sets its classes
+//     with `classList.add('…')`, which the search above reads.
 //
 // Wer einen Namen hinzufuegt, schreibt dazu, WO er gesetzt wird.
 const VERTRAG = new Set([
@@ -159,7 +160,6 @@ const VERTRAG = new Set([
   'k',
   'on',
   'hidden',
-  'node',
   // (2) Fremdcode
   'ProseMirror', // packages/editor + lib/editor/ui-extensions.ts
   'ProseMirror-selectednode',
@@ -176,18 +176,10 @@ const VERTRAG = new Set([
   'alert-caution', // packages/markdown/src/render.ts
   'alert-important',
   'alert-tip',
-  'dim', // lib/graph/model.ts, per attr('class') gesetzt
-  'e-hier',
-  'e-link',
-  'e-rel',
-  's-working', // Knotenform je Status, lib/graph/status-shape.ts
-  's-review',
-  's-released',
-  's-archived',
   'css', // Fehlalarm: `@import '../tokens.css'` in 00-tokens.css
 ])
 const toteKlassen = [...cssKlassen.keys()]
-  .filter((n) => !markupKlassen.has(n) && !VERTRAG.has(n) && !n.startsWith('cm-') && !n.startsWith('n-') && !n.startsWith('is-') && !n.startsWith('hide-'))
+  .filter((n) => !markupKlassen.has(n) && !VERTRAG.has(n) && !n.startsWith('cm-') && !n.startsWith('is-'))
   .sort()
 
 // ── Kennzahlen ─────────────────────────────────────────────────────────────

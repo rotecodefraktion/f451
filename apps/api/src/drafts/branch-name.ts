@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { trimChars } from './trim-chars.js'
 
 /**
  * Git-sichere Branch-Namensmappung für Draft-Branches (Plan Task 2, Global
@@ -58,7 +59,7 @@ function sanitize(pageId: string): SanitizeResult {
 
   // Git verbietet u. a. Ref-Komponenten, die mit '.' beginnen, und
   // Ref-Namen, die auf '.'/'-' "ausfransen" — führende/folgende '.'/'-' kappen.
-  const trimmed = slug.replace(/^[.-]+/, '').replace(/[.-]+$/, '')
+  const trimmed = trimChars(slug, '.-')
   if (trimmed !== slug) changed = true
   slug = trimmed
 

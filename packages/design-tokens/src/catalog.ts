@@ -3,7 +3,7 @@
  *
  * Quelle: `docs/design/mockups-2026/editorial.html`, Kapitel 4 „Tokens" —
  * 103 Deklarationen, dazu die Nachträge (s. `addedAfterMockup`: Klassen,
- * Diagramme, Telefon) — die Zahlen je Ebene und Gruppe stehen in
+ * Diagramme, Telefon, Graph) — die Zahlen je Ebene und Gruppe stehen in
  * `catalog.test.ts`. Dieser Katalog beschreibt jedes Token EINMAL: auf welcher
  * Ebene es liegt, in welche Gruppe der späteren Einstellungsseite es gehört,
  * welche Rolle es im Klartext hat, ob ein Anwender-Theme es setzen darf und
@@ -50,6 +50,7 @@ export type TokenGroup =
   | 'Rahmen'
   | 'Anzeigeschalter'
   | 'Diagramme'
+  | 'Graph'
 
 /**
  * Wohin der Wert erzeugt wird.
@@ -140,6 +141,11 @@ const DIAGRAM_NEW =
   'Der Referenzentwurf zeigt Bilder, keine Diagramme — er hat für den Hausstil der Prozessgrafiken keinen Wert. '
   + 'Die Werte stammen aus zwei vom Auftraggeber im draw.io-Editor erstellten Vorlagen '
   + '(docs/design/diagramm-vorlagen/) und sind laut 2026-07-27-mcp-anhaenge-design.md verbindlich.'
+
+/** Reason shared by the six category colours of the graph. */
+const GRAPH_NEW =
+  'The reference mockup has no graph. Folders and tags in the graph need colours that are told apart at 9 px and carry no '
+  + 'meaning; the status and accent colours all carry one. Values from the graph design approved with #98.'
 
 export const catalog = {
   // ---- Ebene 1: theme-abhängige Farben und Schatten (21) ------------------
@@ -1440,6 +1446,66 @@ export const catalog = {
     range: { kind: 'number', min: 8, max: 32 },
     emit: 'generator',
     addedAfterMockup: DIAGRAM_NEW,
+  },
+
+  // ---- Graph (6) — category colours for folders and tags (#98) -------------
+  //
+  // Slots, not meanings: the largest folders (or most frequent tags) of a space
+  // take them in order. Kept together at the end for the same reason as the
+  // diagram block above.
+  '--graph-1': {
+    level: 'theme',
+    group: 'Graph',
+    role: 'Kategorie 1 im Graph (Ordner, Tags)',
+    settable: true,
+    range: { kind: 'hex' },
+    emit: 'css',
+    addedAfterMockup: GRAPH_NEW,
+  },
+  '--graph-2': {
+    level: 'theme',
+    group: 'Graph',
+    role: 'Kategorie 2 im Graph (Ordner, Tags)',
+    settable: true,
+    range: { kind: 'hex' },
+    emit: 'css',
+    addedAfterMockup: GRAPH_NEW,
+  },
+  '--graph-3': {
+    level: 'theme',
+    group: 'Graph',
+    role: 'Kategorie 3 im Graph (Ordner, Tags)',
+    settable: true,
+    range: { kind: 'hex' },
+    emit: 'css',
+    addedAfterMockup: GRAPH_NEW,
+  },
+  '--graph-4': {
+    level: 'theme',
+    group: 'Graph',
+    role: 'Kategorie 4 im Graph (Ordner, Tags)',
+    settable: true,
+    range: { kind: 'hex' },
+    emit: 'css',
+    addedAfterMockup: GRAPH_NEW,
+  },
+  '--graph-5': {
+    level: 'theme',
+    group: 'Graph',
+    role: 'Kategorie 5 im Graph (Ordner, Tags)',
+    settable: true,
+    range: { kind: 'hex' },
+    emit: 'css',
+    addedAfterMockup: GRAPH_NEW,
+  },
+  '--graph-6': {
+    level: 'theme',
+    group: 'Graph',
+    role: 'Kategorie 6 im Graph (Ordner, Tags)',
+    settable: true,
+    range: { kind: 'hex' },
+    emit: 'css',
+    addedAfterMockup: GRAPH_NEW,
   },
 } as const satisfies Record<`--${string}`, TokenMeta>
 

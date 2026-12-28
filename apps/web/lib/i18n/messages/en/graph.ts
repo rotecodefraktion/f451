@@ -1,60 +1,60 @@
-/** Englisches Gegenstück zu `messages/de/graph.ts` (gleiche Struktur, siehe
- *  dortiger Kommentar). */
+/** English counterpart of `messages/de/graph.ts` (same structure, see the
+ *  comment there). */
 import type { Messages } from '../../types.js'
 
 export const graph: Messages['graph'] = {
-  minitree: {
-    collapsedAriaLabel: 'Space {name} — collapsed',
-    spaceTitle: 'Space {name}',
-    listView: 'Show as list',
-    graphActive: 'Graph view (active)',
+  backToPages: 'Back to the pages',
+  canvasAriaLabel: 'Knowledge graph of space {name}',
+  searchLabel: 'Find a page in the graph',
+  searchPlaceholder: 'Find a page in the graph …',
+  pages_one: '{count} page',
+  pages_other: '{count} pages',
+  panel: 'View',
+  colorBy: {
+    heading: 'Colour by',
+    folder: 'Folder',
+    tag: 'Tags',
+    status: 'Status',
   },
-  filter: {
-    placeholder: 'Filter nodes …',
-    ariaLabel: 'Filter nodes in the graph',
-    spaceLabel: 'Space',
-    spaceSelectAriaLabel: 'Select space',
-    edgeTogglesAriaLabel: 'Show/hide edge types',
-    depthTitle: 'How many hops around the selection are shown',
-    depthLabel: 'Depth',
-    depthAriaLabel: 'Graph depth',
-    resetTitle: 'Reset view',
-    reset: 'Reset',
-  },
-  edges: {
-    hierarchy: 'Hierarchy',
-    link: 'Link',
-    relation: 'Relation',
-  },
-  status: {
-    released: 'Released',
-    review: 'Review',
-    working: 'Working',
-    archived: 'Archived',
-  },
-  canvasAriaLabel:
-    'Knowledge graph of space {name}: {count} pages as nodes, coloured by status, connected by hierarchy, link and relation edges.',
   legend: {
-    nodesHeading: 'Nodes · Status',
-    edgesHeading: 'Edges · Type',
-    hierarchyHint: 'contains',
-    linkHint: 'references',
-    relationHint: 'depends_on …',
+    other: 'Other',
+    topLevel: 'Top level',
+    untagged: 'No tags',
+    shapes: 'The shape shows the status',
   },
-  popover: {
-    ariaLabel: 'Detail for node {title}',
-    subtitle: 'Space {name} · Page',
+  show: {
+    heading: 'Show',
+    hierarchy: 'Hierarchy',
+    link: 'Links',
+    relation: 'Relations (dashed)',
+    orphans: 'Pages without connections',
+  },
+  neighbourhood: {
+    heading: 'Neighbourhood',
+    only: 'Only around the selection',
+    depth: 'Depth',
+    hint: 'Select a page in the graph first.',
+  },
+  zoom: {
+    in: 'Zoom in',
+    out: 'Zoom out',
+    fit: 'Show everything',
+  },
+  card: {
+    ariaLabel: 'Details of the page {title}',
     close: 'Close',
-    links: 'Connections',
-    edgeTypes: 'Edge types',
-    updated: 'Updated',
-    open: 'Open',
-  },
-  hint: {
-    nodes: 'nodes',
-    edges: 'edges',
+    edgeTypes_one: '{count} edge type',
+    edgeTypes_other: '{count} edge types',
+    updated: 'updated {date}',
+    open: 'Open page',
+    showNeighbourhood: 'Show neighbourhood',
+    showAll: 'Show the whole graph',
   },
   mini: {
     ariaLabel: 'Mini graph of linked pages',
+    depth: 'Depth',
+    more: '+{count} more',
+    open: 'Open in the full graph',
+    failed: 'Depth 2 could not be loaded.',
   },
 }

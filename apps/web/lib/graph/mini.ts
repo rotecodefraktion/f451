@@ -1,52 +1,54 @@
-import { degreeMap } from './model.js'
+import { neighbourIds } from './model.js'
 import type { GraphData } from './types.js'
 
-export interface MiniGraphNeighbor { id: string; title: string; x: number; y: number }
-export interface MiniGraphModel { center: { id: string; title: string }; neighbors: MiniGraphNeighbor[] }
+/** Depths the mini graph offers. */
+export type MiniDepth = 1 | 2
 
-/** viewBox des Rail-Mini-Graphen — Maße aus dem Mockup (leseansicht.html). */
-export const MINI_VIEW = { width: 240, height: 180, cx: 120, cy: 90, radius: 66 } as const
+/** Neighbours shown at depth 1. */
+const MAX_NEIGHBOURS = 12
+/** Nodes shown at depth 2, the page itself included. */
+const MAX_NODES = 30
 
-/**
- * Kürzt `title` auf maximal `max` Zeichen (echtes Ellipsis-Zeichen U+2026,
- * kein Dreipunkt-ASCII) — bei `max` selbst bleibt der Titel unverändert.
- * Genutzt für das Zentrum-Label des Mini-Graphen (Fix-Runde 1, Task 6:
- * ungekürzte Zentrum-Titel liefen aus der Pill).
- */
-export function truncateTitle(title: string, max: number): string {
-  return title.length > max ? `${title.slice(0, max - 1)}…` : title
+export interface MiniGraphModel extends GraphData {
+  /** Pages within the depth that are left out. */
+  more: number
 }
 
 /**
- * Radiales Standbild „Verknüpfte Seiten" (Mockup leseansicht.html): Zentrum
- * = aktuelle Seite, drumherum bis zu `max` direkte Nachbarn — die
- * verknüpfungsstärksten zuerst (Grad im Nachbarschafts-Graphen, Ties nach
- * Titel), gleichmäßig auf dem Kreis verteilt, beginnend oben (-90°).
- * Deterministisch (kein Force-Layout — 6 Elemente brauchen keine Simulation).
+ * The part of a neighbourhood the mini graph draws: the best connected pages
+ * first, ties by title. Depth 2 starts from the same neighbours as depth 1 and
+ * fills up with pages linked to one of them, so nothing floats unconnected.
+ * Edges between two pages of the same distance are left out: in the narrow rail
+ * they only tangle what the graph is about. `null` without any neighbour.
  */
-export function miniGraphModel(graph: GraphData, centerId: string, max = 5): MiniGraphModel | null {
-  const center = graph.nodes.find((n) => n.id === centerId)
-  if (!center) return null
-  const deg = degreeMap(graph)
-  const neighborIds = new Set<string>()
-  for (const e of graph.edges) {
-    if (e.from === centerId) neighborIds.add(e.to)
-    if (e.to === centerId) neighborIds.add(e.from)
-  }
-  neighborIds.delete(centerId)
-  const picked = graph.nodes
-    .filter((n) => neighborIds.has(n.id))
-    .sort((a, b) => (deg.get(b.id)! - deg.get(a.id)!) || a.title.localeCompare(b.title))
-    .slice(0, max)
-  if (picked.length === 0) return null
-  const neighbors = picked.map((n, i) => {
-    const angle = -Math.PI / 2 + (2 * Math.PI * i) / picked.length
-    return {
-      id: n.id,
-      title: n.title,
-      x: Math.round(MINI_VIEW.cx + MINI_VIEW.radius * Math.cos(angle)),
-      y: Math.round(MINI_VIEW.cy + MINI_VIEW.radius * Math.sin(angle)),
+export function miniGraphModel(graph: GraphData, centerId: string, depth: MiniDepth): MiniGraphModel | null {
+  const pages = new Map(graph.nodes.map((n) => [n.id, n]))
+  const neighbours = neighbourIds(graph.edges.filter((e) => pages.has(e.from) && pages.has(e.to)))
+  const direct = neighbours.get(centerId)
+  if (!pages.has(centerId) || !direct) return null
+
+  const degree = (id: string) => neighbours.get(id)?.size ?? 0
+  const ranked = [...pages.keys()].sort(
+    (a, b) => degree(b) - degree(a) || pages.get(a)!.title.localeCompare(pages.get(b)!.title),
+  )
+  const kept = new Set([centerId, ...ranked.filter((id) => direct.has(id)).slice(0, MAX_NEIGHBOURS)])
+  let reachable = direct.size
+  if (depth === 2) {
+    const within = new Set(direct)
+    for (const id of direct) for (const other of neighbours.get(id)!) within.add(other)
+    within.delete(centerId)
+    reachable = within.size
+    const linkedToKept = (id: string) => [...neighbours.get(id)!].some((other) => direct.has(other) && kept.has(other))
+    while (kept.size < MAX_NODES) {
+      const next = ranked.find((id) => within.has(id) && !kept.has(id) && linkedToKept(id))
+      if (next === undefined) break
+      kept.add(next)
     }
-  })
-  return { center: { id: center.id, title: center.title }, neighbors }
+  }
+  const distance = (id: string) => (id === centerId ? 0 : direct.has(id) ? 1 : 2)
+  return {
+    nodes: graph.nodes.filter((n) => kept.has(n.id)),
+    edges: graph.edges.filter((e) => kept.has(e.from) && kept.has(e.to) && distance(e.from) !== distance(e.to)),
+    more: reachable - (kept.size - 1),
+  }
 }

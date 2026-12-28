@@ -92,6 +92,14 @@ const designLight: ThemeValues = {
   '--diagram-decision-stroke': '#b7791f',
   '--diagram-label-color': '#ffffff',
   '--diagram-edge-color': '#5a6b85',
+
+  // Category colours of the graph, light (#98).
+  '--graph-1': '#257de0',
+  '--graph-2': '#f47230',
+  '--graph-3': '#00b894',
+  '--graph-4': '#f2a600',
+  '--graph-5': '#ee7fac',
+  '--graph-6': '#008a17',
 }
 
 const designDark: ThemeValues = {
@@ -136,6 +144,14 @@ const designDark: ThemeValues = {
   '--diagram-decision-stroke': '#b7791f',
   '--diagram-label-color': '#ffffff',
   '--diagram-edge-color': '#8a94a6',
+
+  // Category colours of the graph, dark (#98).
+  '--graph-1': '#338ced',
+  '--graph-2': '#e76624',
+  '--graph-3': '#00a888',
+  '--graph-4': '#d28e05',
+  '--graph-5': '#e24d8b',
+  '--graph-6': '#0aac23',
 }
 
 /**

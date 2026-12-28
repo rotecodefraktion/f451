@@ -416,6 +416,12 @@ describe.sequential('Berechtigungs-Vererbung von der Git-Plattform (Task 5)', ()
       expect(res.json()).toEqual([{ id: 'space-a', name: 'Space A', defaultLang: 'de' }])
     })
 
+    it('GET /api/spaces?canWrite=true reports write access of the listed spaces only', async () => {
+      const res = await appAuth.inject({ method: 'GET', url: '/api/spaces?canWrite=true', cookies: cookies() })
+      expect(res.statusCode).toBe(200)
+      expect(res.json()).toEqual([{ id: 'space-a', name: 'Space A', defaultLang: 'de', canWrite: expect.any(Boolean) }])
+    })
+
     it('GET tree: Space A → 200, Space B → 404 (kein Existenz-Orakel)', async () => {
       const a = await appAuth.inject({ method: 'GET', url: '/api/spaces/space-a/tree', cookies: cookies() })
       expect(a.statusCode).toBe(200)

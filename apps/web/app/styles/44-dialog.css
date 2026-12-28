@@ -152,7 +152,7 @@ dialog:not([open]) {
   margin: 10vh auto auto;
 }
 
-/* Tastenkürzel-Übersicht (components/shortcuts-dialog.tsx) — sechs Zeilen aus
+/* Tastenkürzel-Übersicht (components/shortcuts-dialog.tsx) — wenige Zeilen aus
    Taste und Beschreibung. Mehr Satzbreite braucht keine der Beschreibungen,
    und der Dialog bleibt so sichtbar schmaler als die Suche. Keine
    Höhengrenze — der Inhalt ist fest und kurz.
@@ -282,9 +282,25 @@ dialog:not([open]) {
 .search-dialog-status.error {
   color: var(--color-danger);
 }
-.search-results {
-  list-style: none;
+/* One quiet line above the command list while nothing is typed (#105). Its text
+   aligns with the rows: list padding plus row padding. */
+.search-dialog-hint {
   margin: 0;
+  padding: var(--space-3) calc(var(--space-2) + var(--space-3)) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+/* Heading of "Recently opened" with its clear button (#106). It stands above the
+   listbox, not in it; the side padding is that of `.search-results`, so the
+   heading aligns with the other group headings. */
+.search-recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) 0;
+}
+.search-results {
   padding: var(--space-2);
 }
 .search-result-item {
@@ -699,12 +715,9 @@ dialog:not([open]) {
    mehr als zwei Klassen).
    ========================================================================= */
 
-/* Die Fläche eines Klappmenüs. Aliase: `.pop` (Konto-, Space-, Sprach-,
-   Format-Menü, Slash-Menü, Verweis-Popover, Befund-Popover, Graph-Popover)
-   und `.dmenu` (Entwurfs-Menü). Beide setzen alle fünf Eigenschaften unten
-   selbst nochmals — der Alias ist heute wertneutral. */
+/* The surface of a drop-down menu. Alias: `.dmenu` (draft menu), which sets
+   all five properties below again itself. */
 .menu,
-.pop,
 .dmenu {
   position: absolute;
   z-index: 25;

@@ -26,7 +26,7 @@ export const MISSING_TOKEN_MESSAGE =
  */
 export function extractToken(header: string | undefined): string | undefined {
   if (!header) return undefined
-  const match = /^Bearer\s+(.+)$/i.exec(header.trim())
+  const match = /^Bearer\s+(\S.*)$/i.exec(header.trim())
   if (!match) return undefined
   const token = match[1]!.trim()
   return token.startsWith(API_TOKEN_PREFIX) ? token : undefined

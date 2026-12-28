@@ -10,6 +10,7 @@ import {
   wikiImportHref,
   wikiReviewsHref,
   apiSpaceReviewsPath,
+  apiPageGraphPath,
   apiPageReleasePath,
   apiPagePreviewPath,
   apiPageRawPath,
@@ -26,6 +27,13 @@ import {
   wikiPageReviewHref,
   wikiPageVersionsHref,
   wikiSpaceHref,
+  wikiTagsHref,
+  apiSpaceTagsPath,
+  apiSpaceTagPagesPath,
+  apiMeBookmarkPath,
+  apiMeBookmarksPath,
+  apiMeRecentPagePath,
+  apiMeRecentPath,
 } from './urls.js'
 
 // Regelfall beim Einbinden eines Bestands-Repos: Seiten ohne Frontmatter-`id`
@@ -167,6 +175,12 @@ describe('Graph-URLs (Phase 3b)', () => {
   it('wikiGraphHref kodiert den Space', () => {
     expect(wikiGraphHref('demo/sub')).toBe('/wiki/demo%2Fsub/graph')
   })
+  it('wikiGraphHref opens on a page', () => {
+    expect(wikiGraphHref('demo', NASTY_ID)).toBe('/wiki/demo/graph?page=path%3Ademo%2Fa%2Fb.md')
+  })
+  it('apiPageGraphPath encodes the page', () => {
+    expect(apiPageGraphPath(NASTY_ID, 2)).toBe('/api/pages/path%3Ademo%2Fa%2Fb.md/graph?depth=2')
+  })
   it('apiSpaceGraphPath kodiert den Space', () => {
     expect(apiSpaceGraphPath('demo/sub')).toBe('/api/spaces/demo%2Fsub/graph')
   })
@@ -274,6 +288,32 @@ describe('import/export URLs (#128)', () => {
     expect(apiImportCatalogPath()).toBe('/api/import/bookstack/catalog')
     expect(apiJobPath('j 1')).toBe('/api/jobs/j%201')
     expect(apiJobCancelPath('j1')).toBe('/api/jobs/j1/cancel')
+  })
+})
+
+describe('tag overview URLs (#102)', () => {
+  it('parseWikiPageHref treats /wiki/<space>/tags as a space route', () => {
+    expect(parseWikiPageHref('/wiki/s/tags')).toBeNull()
+    expect(parseWikiPageHref('/wiki/s/tags?tag=a')).toBeNull()
+  })
+
+  it('encodes the space and the tag', () => {
+    expect(wikiTagsHref('a/b')).toBe('/wiki/a%2Fb/tags')
+    expect(wikiTagsHref('s', 'x/y & z')).toBe('/wiki/s/tags?tag=x%2Fy%20%26%20z')
+    expect(apiSpaceTagsPath('a/b')).toBe('/api/spaces/a%2Fb/tags')
+    expect(apiSpaceTagPagesPath('a/b', 'c/#d')).toBe('/api/spaces/a%2Fb/tags/pages?tag=c%2F%23d')
+  })
+})
+
+describe('bookmark and recent page URLs (#106)', () => {
+  it('builds the list paths', () => {
+    expect(apiMeBookmarksPath()).toBe('/api/me/bookmarks')
+    expect(apiMeRecentPath()).toBe('/api/me/recent')
+  })
+
+  it('encodes the page id as one segment', () => {
+    expect(apiMeBookmarkPath(NASTY_ID)).toBe('/api/me/bookmarks/path%3Ademo%2Fa%2Fb.md')
+    expect(apiMeRecentPagePath(NASTY_ID)).toBe('/api/me/recent/path%3Ademo%2Fa%2Fb.md')
   })
 })
 

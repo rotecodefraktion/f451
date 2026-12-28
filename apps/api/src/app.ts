@@ -49,10 +49,12 @@ import { registerMovePageRoute } from './routes/move-page.js'
 import { registerPagesRoutes } from './routes/pages.js'
 import { registerReorderRoute } from './routes/reorder.js'
 import { registerSearchRoutes } from './routes/search.js'
+import { registerTagRoutes } from './routes/tags.js'
 import { registerTemplatesRoutes } from './routes/templates.js'
 import { registerThemeRoutes } from './routes/theme.js'
 import { registerBrandRoutes } from './routes/brand.js'
 import { registerThemeStylesheetRoutes } from './routes/theme-stylesheet.js'
+import { registerMePagesRoutes } from './routes/me-pages.js'
 import { registerMeThemeRoutes } from './routes/me-theme.js'
 import { registerThemeEditorRoutes } from './routes/theme-editor.js'
 import { registerThemeContrastRoutes } from './routes/theme-contrast.js'
@@ -856,8 +858,11 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     })
     const graphDeps = { db, spaces: opts.spaces, providerRegistry: opts.providerRegistry, access, canWrite }
     registerGraphRoutes(app, graphDeps)
+    registerTagRoutes(app, graphDeps)
     registerBacklinkRoutes(app, graphDeps)
     registerReviewRoutes(app, graphDeps)
+    // Bookmarks and recently opened pages (#106): per user, so only with auth.
+    if (access) registerMePagesRoutes(app, { db, spaces: opts.spaces, access })
     registerTemplatesRoutes(app, {
       spaces: opts.spaces,
       providerRegistry: opts.providerRegistry,

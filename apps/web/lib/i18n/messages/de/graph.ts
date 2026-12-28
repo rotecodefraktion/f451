@@ -1,64 +1,63 @@
 /**
- * Namespace „graph" — Graph-Ansicht eines Space (Phase 3b/Phase 5 i18n):
- * die Vollbild-Graph-Ansicht (`components/graph/graph-view.tsx`, inkl.
- * Filterbar, Kantentyp-Umschalter, Legende, Detail-Popover, Minitree) sowie
- * der Mini-Graph „Verknüpfte Seiten" in der Leseansicht-Rail
- * (`components/mini-graph.tsx`). Vom Nutzer eingegebene Seitentitel/Tags sind
- * INHALT und bleiben unübersetzt — hier nur das UI-Chrome drumherum.
+ * Namespace "graph": the graph view of a space
+ * (`components/graph/graph-view.tsx`) and the mini graph in the info rail
+ * (`components/mini-graph.tsx`). Page titles, folder titles and tags are
+ * content and stay untranslated. Status names come from `read.status`, so the
+ * graph and the reading view never call a status by two names.
  */
 export const graph = {
-  minitree: {
-    collapsedAriaLabel: 'Space {name} — eingeklappt',
-    spaceTitle: 'Space {name}',
-    listView: 'Als Liste anzeigen',
-    graphActive: 'Graph-Ansicht (aktiv)',
+  backToPages: 'Zur Seitenliste',
+  canvasAriaLabel: 'Wissensgraph des Space {name}',
+  searchLabel: 'Seite im Graph finden',
+  searchPlaceholder: 'Seite im Graph finden …',
+  pages_one: '{count} Seite',
+  pages_other: '{count} Seiten',
+  panel: 'Ansicht',
+  colorBy: {
+    heading: 'Farbe nach',
+    folder: 'Ordner',
+    tag: 'Tags',
+    status: 'Status',
   },
-  filter: {
-    placeholder: 'Knoten filtern …',
-    ariaLabel: 'Knoten im Graph filtern',
-    spaceLabel: 'Space',
-    spaceSelectAriaLabel: 'Space auswählen',
-    edgeTogglesAriaLabel: 'Kantentypen ein-/ausblenden',
-    depthTitle: 'Wie viele Sprünge um die Auswahl herum gezeigt werden',
-    depthLabel: 'Tiefe',
-    depthAriaLabel: 'Graphtiefe',
-    resetTitle: 'Ansicht zurücksetzen',
-    reset: 'Zurücksetzen',
-  },
-  edges: {
-    hierarchy: 'Hierarchie',
-    link: 'Link',
-    relation: 'Relation',
-  },
-  status: {
-    released: 'Released',
-    review: 'Review',
-    working: 'Working',
-    archived: 'Archiviert',
-  },
-  canvasAriaLabel:
-    'Wissensgraph des Space {name}: {count} Seiten als Knoten, nach Status eingefärbt, verbunden durch Hierarchie-, Link- und Relations-Kanten.',
   legend: {
-    nodesHeading: 'Knoten · Status',
-    edgesHeading: 'Kanten · Typ',
-    hierarchyHint: 'enthält',
-    linkHint: 'verweist',
-    relationHint: 'depends_on …',
+    other: 'Andere',
+    topLevel: 'Oberste Ebene',
+    untagged: 'Ohne Tags',
+    shapes: 'Form zeigt den Status',
   },
-  popover: {
-    ariaLabel: 'Detail zum Knoten {title}',
-    subtitle: 'Space {name} · Seite',
+  show: {
+    heading: 'Anzeigen',
+    hierarchy: 'Hierarchie',
+    link: 'Links',
+    relation: 'Relationen (gestrichelt)',
+    orphans: 'Seiten ohne Verknüpfung',
+  },
+  neighbourhood: {
+    heading: 'Umgebung',
+    only: 'Nur Umgebung der Auswahl',
+    depth: 'Tiefe',
+    hint: 'Erst eine Seite im Graph auswählen.',
+  },
+  zoom: {
+    in: 'Vergrößern',
+    out: 'Verkleinern',
+    fit: 'Alles zeigen',
+  },
+  card: {
+    ariaLabel: 'Details zur Seite {title}',
     close: 'Schließen',
-    links: 'Verknüpfungen',
-    edgeTypes: 'Kantentypen',
-    updated: 'Aktualisiert',
-    open: 'Öffnen',
-  },
-  hint: {
-    nodes: 'Knoten',
-    edges: 'Kanten',
+    edgeTypes_one: '{count} Kantentyp',
+    edgeTypes_other: '{count} Kantentypen',
+    updated: 'aktualisiert {date}',
+    open: 'Seite öffnen',
+    showNeighbourhood: 'Umgebung zeigen',
+    showAll: 'Ganzen Graph zeigen',
   },
   mini: {
     ariaLabel: 'Mini-Graph verknüpfter Seiten',
+    depth: 'Tiefe',
+    more: '+{count} weitere',
+    open: 'Im großen Graph öffnen',
+    failed: 'Tiefe 2 konnte nicht geladen werden.',
   },
 } as const
