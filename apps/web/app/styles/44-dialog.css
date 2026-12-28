@@ -152,7 +152,7 @@ dialog:not([open]) {
   margin: 10vh auto auto;
 }
 
-/* Tastenkürzel-Übersicht (components/shortcuts-dialog.tsx) — sechs Zeilen aus
+/* Tastenkürzel-Übersicht (components/shortcuts-dialog.tsx) — wenige Zeilen aus
    Taste und Beschreibung. Mehr Satzbreite braucht keine der Beschreibungen,
    und der Dialog bleibt so sichtbar schmaler als die Suche. Keine
    Höhengrenze — der Inhalt ist fest und kurz.
@@ -282,9 +282,15 @@ dialog:not([open]) {
 .search-dialog-status.error {
   color: var(--color-danger);
 }
-.search-results {
-  list-style: none;
+/* One quiet line above the command list while nothing is typed (#105). Its text
+   aligns with the rows: list padding plus row padding. */
+.search-dialog-hint {
   margin: 0;
+  padding: var(--space-3) calc(var(--space-2) + var(--space-3)) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+.search-results {
   padding: var(--space-2);
 }
 .search-result-item {

@@ -16,7 +16,8 @@ export const shortcuts: Messages['shortcuts'] = {
   },
   search: {
     keys: '⌘K / Ctrl+K',
-    open: 'Open search',
+    open: 'Open search and commands',
+    commandsOnly: 'At the start of the input: show commands only',
   },
   help: {
     overview: 'This overview',

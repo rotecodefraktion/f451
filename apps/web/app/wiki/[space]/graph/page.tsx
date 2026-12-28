@@ -9,7 +9,7 @@ import { getMe } from '../../../../lib/session'
 import { apiSpaceGraphPath, decodeRouteParam, wikiGraphHref } from '../../../../lib/urls'
 import { Shell } from '../../../shell'
 
-interface SpaceSummary { id: string; name: string; defaultLang: string }
+interface SpaceSummary { id: string; name: string; defaultLang: string; canWrite?: boolean }
 
 interface GraphPageProps { params: Promise<{ space: string }> }
 
@@ -32,7 +32,7 @@ export default async function GraphPage({ params }: GraphPageProps) {
   try {
     ;[graph, spaces] = await Promise.all([
       apiFetch<GraphData>(apiSpaceGraphPath(spaceId), { cookie: cookieHeader }),
-      apiFetch<SpaceSummary[]>('/api/spaces', { cookie: cookieHeader }),
+      apiFetch<SpaceSummary[]>('/api/spaces?canWrite=true', { cookie: cookieHeader }),
     ])
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound()
@@ -47,6 +47,7 @@ export default async function GraphPage({ params }: GraphPageProps) {
       space={space.name}
       spaces={spaces}
       currentSpaceId={spaceId}
+      spaceTools={{ canWrite: space.canWrite }}
       avatar={<AccountMenu displayName={me.displayName} />}
     >
       <GraphView

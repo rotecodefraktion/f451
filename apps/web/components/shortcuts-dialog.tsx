@@ -20,11 +20,11 @@ import { shouldOpenShortcuts } from '../lib/shortcuts'
  * Zweiter Weg hinein ist die Taste `?`; ob sie greifen darf, entscheidet
  * `lib/shortcuts.ts#shouldOpenShortcuts` (nicht während des Schreibens).
  *
- * Der Inhalt ist bewusst eine feste Liste von sechs Zeilen und keine
- * Registrierung: die Kürzel selbst leben dort, wo sie wirken (`[`/`]`/`\` in
- * `app/pane-edges.tsx`, ⌘K in `components/search-dialog.tsx`) — diese Tabelle
- * ist ihre Beschriftung, nicht ihre Quelle. Ändert sich dort ein Kürzel, muss
- * es hier von Hand nachgezogen werden.
+ * The content is a fixed list on purpose, not a registry: the shortcuts live
+ * where they act (`[`/`]`/`\` in `app/pane-edges.tsx`, ⌘K in
+ * `components/search-dialog.tsx`, the `>` prefix in `lib/commands.ts`). This
+ * table labels them, it is not their source — a change there has to be
+ * repeated here by hand.
  */
 export function ShortcutsDialog() {
   const [open, setOpen] = useState(false)
@@ -99,7 +99,10 @@ export function ShortcutsDialog() {
     },
     {
       title: t('shortcuts.groups.search'),
-      rows: [{ keys: t('shortcuts.search.keys'), text: t('shortcuts.search.open') }],
+      rows: [
+        { keys: t('shortcuts.search.keys'), text: t('shortcuts.search.open') },
+        { keys: '>', text: t('shortcuts.search.commandsOnly') },
+      ],
     },
     {
       title: t('shortcuts.groups.help'),

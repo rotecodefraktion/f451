@@ -29,6 +29,7 @@ interface SpaceSummary {
   id: string
   name: string
   defaultLang: string
+  canWrite?: boolean
 }
 
 /** Werkzeug-Icons (Redesign Phase 2, Handoff „Sidebar" — 1:1 aus
@@ -184,7 +185,7 @@ export default async function SpaceLayout({ children, params }: SpaceLayoutProps
   let showImport: boolean
   try {
     ;[spaces, tree, showImport] = await Promise.all([
-      apiFetch<SpaceSummary[]>('/api/spaces', { cookie: cookieHeader }),
+      apiFetch<SpaceSummary[]>('/api/spaces?canWrite=true', { cookie: cookieHeader }),
       apiFetch<TreeNodeData[]>(apiSpaceTreePath(spaceId), { cookie: cookieHeader }),
       // Fail-soft (#128, #90): the import tool only shows when the API offers
       // a source (BookStack allow-list or file import); any error hides the link.
@@ -328,7 +329,15 @@ export default async function SpaceLayout({ children, params }: SpaceLayoutProps
   )
 
   return (
-    <Shell space={space.name} spaces={spaces} currentSpaceId={spaceId} avatar={avatar} sidebar={sidebar} hasTree>
+    <Shell
+      space={space.name}
+      spaces={spaces}
+      currentSpaceId={spaceId}
+      spaceTools={{ newPage: true, canWrite: space.canWrite, importExport: showImport }}
+      avatar={avatar}
+      sidebar={sidebar}
+      hasTree
+    >
       {children}
     </Shell>
   )
