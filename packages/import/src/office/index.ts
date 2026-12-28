@@ -20,6 +20,7 @@ import { ArchiveRejectedError, type FileSource, type ZipLimits } from '../files/
 import { zipSource } from '../files/zip.js'
 import type { ImportMedia, ImportNode, ImportTree } from '../model.js'
 import { normalizeMarkdown } from '../normalize.js'
+import { stripTags } from '../strip-tags.js'
 import { applyCharts } from './charts.js'
 import type { Converter } from './converter.js'
 import { label, type Lang, type OfficeDoc, type OfficePart } from './doc.js'
@@ -146,7 +147,7 @@ export function fromOutDir(url: string): string {
 }
 
 function isBlankHtml(html: string): boolean {
-  return html.replace(/<[^>]*>/g, '').trim() === '' && !/<img\b/i.test(html)
+  return stripTags(html).trim() === '' && !/<img\b/i.test(html)
 }
 
 function headingText(h: Heading): string {

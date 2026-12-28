@@ -4,6 +4,7 @@
 import { tmpdir } from 'node:os'
 import { strFromU8, unzipSync } from 'fflate'
 import { ConvertError, runSoffice, type ExportTarget } from './soffice.js'
+import { trimTrailingSlashes } from '../url.js'
 
 export { ConvertError } from './soffice.js'
 
@@ -55,7 +56,7 @@ export function bundleFromZip(zip: Uint8Array, status: number): HtmlBundle {
 }
 
 export function httpConverter(baseUrl: string, fetchImpl: typeof fetch = fetch): Converter {
-  const base = baseUrl.replace(/\/+$/, '')
+  const base = trimTrailingSlashes(baseUrl)
 
   async function post(query: URLSearchParams, body: Uint8Array): Promise<Uint8Array> {
     let res: Response

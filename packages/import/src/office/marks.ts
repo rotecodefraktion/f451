@@ -6,6 +6,7 @@
 
 import { strFromU8, strToU8 } from 'fflate'
 import { escapeRe, paragraphProps, spanAt, spans, type PackageKind } from './revisions.js'
+import { stripTags } from '../strip-tags.js'
 import { levelToken, TITLE_TOKEN } from './tokens.js'
 
 /** First outline level (1-based) that LibreOffice no longer writes as a heading. */
@@ -126,7 +127,7 @@ export function markOdf(contentXml: string): { xml: string; marked: number } {
     const tag = m[0]
     if (tag.endsWith('/>')) continue
     const span = spanAt(xml, `text:${m[1]}`, m.index)
-    if (!span || xml.slice(span.open, span.close).replace(/<[^>]*>/g, '').trim() === '') continue
+    if (!span || stripTags(xml.slice(span.open, span.close)).trim() === '') continue
     const at = m.index + tag.length
     const style = attrOf(tag, 'text:style-name')
     if (!titleDone && style !== null && titleStyles.has(style)) {

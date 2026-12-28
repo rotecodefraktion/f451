@@ -142,6 +142,14 @@ describe('pageResolver', () => {
 })
 
 describe('withoutLeadHeading', () => {
+  it('drops a heading with closing hashes and stays fast on long runs of tabs', () => {
+    expect(withoutLeadHeading('---\ntitle: Intro\n---\n# Intro ##\ntext\n')).toBe('---\ntitle: Intro\n---\ntext\n')
+    const md = `---\ntitle: Intro\n---\n#${'\t'.repeat(100_000)}a${'\t'.repeat(100_000)}b\n`
+    const started = performance.now()
+    expect(withoutLeadHeading(md)).toBe(md)
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
+
   it('drops a first heading that repeats the title', () => {
     expect(withoutLeadHeading('---\ntitle: Intro\n---\n\n# Intro\n\ntext\n')).toBe('---\ntitle: Intro\n---\n\ntext\n')
   })

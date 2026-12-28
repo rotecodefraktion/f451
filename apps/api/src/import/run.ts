@@ -377,7 +377,7 @@ const EXPORT_CANCELLED: JobResult = { report: '# Export report\n\nCancelled.\n',
 
 /**
  * Background Office export: no page limit, the long conversion timeout, the
- * result written to `os.tmpdir()/f451-export-<uuid>.<ext>`. The registry owns
+ * result written to `os.tmpdir()/f451-export-<uuid>`. The registry owns
  * the file from settlement on. A cancel stops before the conversion; one that
  * arrives during the conversion still leaves no file behind.
  */
@@ -405,7 +405,7 @@ export function exportFileRun(deps: ExportFileDeps, p: ExportFileParams): JobRun
     }
     if (signal.aborted) return EXPORT_CANCELLED
 
-    const path = join(tmpdir(), `f451-export-${randomUUID()}.${p.format}`)
+    const path = join(tmpdir(), `f451-export-${randomUUID()}`)
     try {
       await writeFile(path, out.file)
     } catch (err) {

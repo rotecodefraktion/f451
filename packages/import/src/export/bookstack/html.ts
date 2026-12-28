@@ -229,7 +229,14 @@ export function withoutLeadHeading(markdown: string): string {
   const fm = /^---\n[\s\S]*?\n---\n/.exec(markdown)
   const head = fm ? fm[0] : ''
   const body = markdown.slice(head.length)
-  const m = /^\s*#[ \t]+(.+?)[ \t]*#*[ \t]*(?:\n|$)/.exec(body)
-  if (!m || m[1]!.trim() !== title) return markdown
-  return head + body.slice(m[0].length)
+  // String steps instead of one regex, which backtracks on long runs of tabs.
+  const start = body.length - body.trimStart().length
+  const newline = body.indexOf('\n', start)
+  const end = newline < 0 ? body.length : newline
+  const line = body.slice(start, end)
+  if (!/^#[ \t]/.test(line)) return markdown
+  let text = line.slice(1).trim()
+  while (text.endsWith('#')) text = text.slice(0, -1)
+  if (text.trim() !== title) return markdown
+  return head + body.slice(end + 1)
 }
