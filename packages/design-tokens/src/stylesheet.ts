@@ -45,6 +45,16 @@ const isNameChar = (c: string): boolean => /^[a-z0-9_-]$/.test(c) || c.charCodeA
 
 const lowerAscii = (c: string): string => (c >= 'A' && c <= 'Z' ? c.toLowerCase() : c)
 
+/** `value` without C0 controls and spaces at both ends. A loop, because
+ *  `[\x00-\x20]+$` backtracks quadratically on long runs. */
+function trimControls(value: string): string {
+  let start = 0
+  let end = value.length
+  while (start < end && value.charCodeAt(start) <= 0x20) start++
+  while (end > start && value.charCodeAt(end - 1) <= 0x20) end--
+  return value.slice(start, end)
+}
+
 /** `fonts/<name>.woff2` → name; prefix and extension case-insensitive, name strict lower case. */
 function fontName(value: string): string | null {
   const m = /^fonts\/(.+)\.woff2$/i.exec(value)
@@ -167,7 +177,7 @@ function scan(text: string): { problems: StylesheetProblem[]; urls: UrlRef[] } {
   }
 
   const checkUrl = (value: string, bad: boolean, identStart: number): string | null => {
-    const v = value.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '')
+    const v = trimControls(value)
     const squashed = v.replace(/[\t\n\r]/g, '').toLowerCase()
     if (squashed.includes('javascript:')) {
       report('css_forbidden', identStart, 'javascript: is not allowed')
