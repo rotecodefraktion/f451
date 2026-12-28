@@ -13,6 +13,7 @@ import { isMediaLink } from '../indexer/resolve-links.js'
 import { branchExists, LOCK_TTL_MS } from './lifecycle.js'
 import { draftBranchName } from './branch-name.js'
 import { mediaDirFor } from './upload.js'
+import { trimEndChars } from './trim-chars.js'
 import {
   directoryOf,
   findByRefFallback,
@@ -207,7 +208,7 @@ function isPathFormTarget(rawTarget: string, pagePath: string): boolean {
   const { base } = splitAnchor(rawTarget)
   const target = base.trim()
   if (target.length === 0) return false
-  const cleaned = target.replace(/^\.?\//, '').replace(/\/+$/, '')
+  const cleaned = trimEndChars(target.replace(/^\.?\//, ''), '/')
   const pathKey = cleaned.endsWith('/index.md') || cleaned === 'index.md' ? cleaned : `${cleaned}/index.md`
   return pathKey === pagePath
 }
@@ -264,7 +265,7 @@ function normalizeRelativeTarget(sourceDir: string, rawTarget: string): string |
 function matchMovedPage(normalized: string, movedPages: readonly MovedPage[]): MovedPage | undefined {
   const direct = movedPages.find((p) => p.oldPath === normalized)
   if (direct) return direct
-  const asDir = normalized === '' ? 'index.md' : `${normalized.replace(/\/+$/, '')}/index.md`
+  const asDir = normalized === '' ? 'index.md' : `${trimEndChars(normalized, '/')}/index.md`
   return movedPages.find((p) => p.oldPath === asDir)
 }
 

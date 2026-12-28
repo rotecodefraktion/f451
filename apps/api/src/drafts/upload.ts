@@ -3,6 +3,7 @@ import type { GitProvider, RepoRef } from '@f451/git-provider'
 import { NotFoundError } from '@f451/git-provider'
 import { draftBranchName } from './branch-name.js'
 import { sanitizeSvg } from './svg-sanitize.js'
+import { trimChars } from './trim-chars.js'
 
 export { InvalidSvgError } from './svg-sanitize.js'
 
@@ -149,7 +150,7 @@ function slugifyFilename(filename: string, ext: string): string {
   for (const ch of lowered) {
     slug += /[a-z0-9._-]/.test(ch) ? ch : '-'
   }
-  slug = slug.replace(/-{2,}/g, '-').replace(/^[.-]+/, '').replace(/[.-]+$/, '')
+  slug = trimChars(slug.replace(/-{2,}/g, '-'), '.-')
   if (slug.length === 0) slug = 'datei'
   return `${slug}.${ext}`
 }

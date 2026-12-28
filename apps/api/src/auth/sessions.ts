@@ -162,7 +162,7 @@ async function loadUser(db: Db, userId: string): Promise<AuthUser | null> {
  *  eigenständig, weil `auth/sessions.ts` nichts aus `routes/` importieren soll. */
 function extractBearerToken(header: string | undefined): string | null {
   if (!header) return null
-  const match = /^Bearer\s+(.+)$/.exec(header)
+  const match = /^Bearer\s+(\S.*)$/.exec(header)
   return match ? match[1]! : null
 }
 

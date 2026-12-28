@@ -122,4 +122,9 @@ describe('rewriteFontUrls', () => {
     const css = 'a { color: red; } /* ü */ b::before { content: "x" }'
     expect(rewriteFontUrls(css, '/b/')).toBe(css)
   })
+
+  it('trims controls and spaces in url() values, long inner runs in linear time', { timeout: 2000 }, () => {
+    expect([...fontRefs('a { src: url("\\1 fonts/a.woff2 ") }')]).toEqual(['a'])
+    expect(checkStylesheet(`a { background: url("data:x${' '.repeat(250_000)}x") }`).ok).toBe(true)
+  })
 })

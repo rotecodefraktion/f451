@@ -1,5 +1,6 @@
 import path from 'node:path'
 import type { RenderOptions } from '@f451/markdown'
+import { trimEndChars } from '../drafts/trim-chars.js'
 
 /**
  * Minimal-Sicht auf eine indexierte Seite, die für die Link-Auflösung nötig ist.
@@ -75,7 +76,7 @@ export class LinkResolver {
     // The page id first: the editor stores ids in wikilinks (user guide, "Wikilinks"),
     // and only root-level pages have a path equal to their id. Then path, then title.
     if (this.#ids.has(target)) return target
-    const cleaned = target.replace(/^\.?\//, '').replace(/\/+$/, '')
+    const cleaned = trimEndChars(target.replace(/^\.?\//, ''), '/')
     const pathKey = cleaned.endsWith('/index.md') || cleaned === 'index.md'
       ? cleaned
       : `${cleaned}/index.md`
@@ -95,7 +96,7 @@ export class LinkResolver {
     const normalized = joined.replace(/^\.?\//, '').replace(/^\.$/, '')
     const direct = this.#byPath.get(normalized)
     if (direct) return direct
-    const asDir = `${normalized.replace(/\/+$/, '')}/index.md`
+    const asDir = `${trimEndChars(normalized, '/')}/index.md`
     return this.#byPath.get(asDir) ?? null
   }
 
@@ -107,7 +108,7 @@ export class LinkResolver {
     const target = rawTarget.trim()
     if (target.length === 0) return null
     if (this.#ids.has(target)) return target
-    const asPath = this.#byPath.get(`${target.replace(/\/+$/, '')}/index.md`)
+    const asPath = this.#byPath.get(`${trimEndChars(target, '/')}/index.md`)
     if (asPath) return asPath
     return this.#byTitle.get(target.toLowerCase()) ?? null
   }
