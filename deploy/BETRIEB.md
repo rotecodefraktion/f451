@@ -20,7 +20,7 @@ entry point — the proxy itself is NOT part of these Compose stacks.
      deployment (spec §8). Without a backup of this volume, wiki content is
      irretrievably lost.
 
-2. **`deploy/wiki/`** — the application itself: five services.
+2. **`deploy/wiki/`** — the application itself: six services.
    - `web` (Next.js, build-time configuration `API_URL`, see section 2) —
      proxies `/api`, `/auth`, `/admin`, `/media` internally to `api`, `/drawio`
      to the `drawio` container (draw.io embed same-origin, see section 2)
@@ -33,6 +33,8 @@ entry point — the proxy itself is NOT part of these Compose stacks.
      stateless.
    - `mcp` (MCP server for AI agents, section 8) — stateless, no volume,
      **no published port**; reachable only through `web` under `/mcp`.
+   - `convert` (Office import/export) — stateless, no volume, **no published
+     port**; reachable only from `api`.
 
    **`pg-data` is NOT backup-critical in the same sense as `forgejo-data`:**
    the complete page content (text, HTML, search vector, edges) is purely
@@ -222,6 +224,10 @@ After total loss (spec §8): the index is purely derived from Forgejo, ONLY
      -H 'Content-Type: application/json' \
      -d '{}'
    ```
+   **With OIDC active, this plain `curl` gets a 401:** `/admin/*` then needs a
+   signed-in session in addition to the token. Sign in to the wiki first and
+   send the request from the browser, as described in section 3a.
+
    `$F451_ADMIN_TOKEN` is the value from `.env` (section 2) — without a correct
    bearer token the endpoint answers 401 (wrong token) or 503 (token not
    configured at all, fail-closed). The response is a partial report per space
