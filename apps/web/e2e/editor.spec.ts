@@ -118,7 +118,7 @@ test('Flow 1: Bearbeiten-Zyklus — Autosave, Moduswechsel-Flush, Verwerfen', as
 
   // „Entwurf verwerfen" — bestätigenden confirm()-Dialog annehmen.
   page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: 'Verwerfen' }).click()
+  await page.getByRole('button', { name: 'Verwerfen', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Entwurf verwerfen' }).click()
 
   // Zurück in der Leseansicht.
