@@ -20,16 +20,22 @@ import type { T } from '../i18n/types.js'
  *  Sprungmarken-Labels, kein vollwertiger HTML-Parser (reicht für die vom
  *  Server bereits sanitisierten Diff-HTML-Fragmente, `diff.ts`-Kopfkommentar). */
 export function stripHtmlToText(html: string): string {
-  return html
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim()
+  return decodeEntities(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
+}
+
+const NAMED_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+
+/** One pass, so nothing is decoded twice. The renderer writes `&` and `<` as `&#x26;`
+ *  and `&#x3C;`, hence the numeric forms. */
+function decodeEntities(text: string): string {
+  return text.replace(
+    /&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|(amp|lt|gt|quot|apos|nbsp));/gi,
+    (_match, hex?: string, dec?: string, name?: string) => {
+      if (name) return NAMED_ENTITIES[name.toLowerCase()]!
+      const code = hex ? parseInt(hex, 16) : Number(dec)
+      return code === 0 || code > 0x10ffff ? '\ufffd' : String.fromCodePoint(code)
+    },
+  )
 }
 
 /** Kürzt auf `max` Zeichen mit „…"-Suffix — schneidet am letzten Leerzeichen

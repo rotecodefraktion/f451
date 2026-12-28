@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pathSegmentFromTitle } from '../src/drafts/create-page.js'
+import { normalizeTitle, pathSegmentFromTitle } from '../src/drafts/create-page.js'
 
 /**
  * `pathSegmentFromTitle` (Phase 2d Task 5, Fix-Runde 2 — Finding „Pfad-Slug aus
@@ -38,5 +38,24 @@ describe('pathSegmentFromTitle', () => {
 
   it('lässt einen inneren Bindestrich unangetastet', () => {
     expect(pathSegmentFromTitle('Vor-Nachbereitung')).toBe('vor-nachbereitung')
+  })
+
+  it('handles a long run of hyphens or spaces in linear time', { timeout: 2000 }, () => {
+    const hyphens = '-'.repeat(500_000)
+    expect(pathSegmentFromTitle(`a${hyphens}b`)).toBe(`a${hyphens}b`)
+    expect(pathSegmentFromTitle(`a${' '.repeat(500_000)}b`)).toBe(`a${hyphens}b`)
+  })
+})
+
+describe('normalizeTitle', () => {
+  it('turns line breaks and the space around them into one space', () => {
+    expect(normalizeTitle('a \n \n b')).toBe('a b')
+    expect(normalizeTitle('\r\n a\r\nb \n')).toBe('a b')
+    expect(normalizeTitle('a  b')).toBe('a  b')
+  })
+
+  it('handles a long run of spaces in linear time', { timeout: 2000 }, () => {
+    const title = `a${' '.repeat(500_000)}b`
+    expect(normalizeTitle(title)).toBe(title)
   })
 })

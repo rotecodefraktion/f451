@@ -19,6 +19,7 @@ describe('extractToken', () => {
   it('gibt undefined zurück, wenn der Header fehlt oder kein Bearer ist', () => {
     expect(extractToken(undefined)).toBeUndefined()
     expect(extractToken('Basic dXNlcjpwYXNz')).toBeUndefined()
+    expect(extractToken('Bearer   ')).toBeUndefined()
   })
 })
 

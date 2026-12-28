@@ -106,6 +106,13 @@ describe('checkRules', () => {
     expect(checkRules(resolveTheme([{ source: 'user', base: { '--weight-strong': '500' } }]))).toEqual([])
   })
 
+  it('reads short decimals and gives up on a long invalid number in linear time', { timeout: 2000 }, () => {
+    const measure = (value: string) => checkRules(resolveTheme([{ source: 'instance', base: { '--measure': value } }]))
+    expect(measure('999.5ch').map((v) => v.rule)).toContain('measure-order')
+    expect(measure('.5ch')).toEqual([])
+    expect(measure(`${'0'.repeat(100_000)}!`)).toEqual([])
+  })
+
   it('names both tokens and the layer of each when --measure-wide falls below an inherited --measure', () => {
     // Review Focus 5: the space file only sets --measure-wide; --measure comes from the instance.
     const space: ThemeLayer = { source: 'space', base: { '--measure-wide': '70ch' } }
