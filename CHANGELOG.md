@@ -54,6 +54,22 @@ with a new major version.
 - A wikilink with an alias inside a table cell is written `[[id\|text]]`, so
   the pipe no longer splits the cell.
 
+## [1.3.1] — 2026-12-28
+
+Security patch: dependency updates only, no new features. Updating is
+recommended for every installation. No breaking changes to the HTTP API, the
+page format or the configuration, and no database migration when coming
+from 1.3.0.
+
+### Security
+- Dependencies with known vulnerabilities raised, among them Next.js, Fastify,
+  the MCP SDK, zod, tiptap, undici and sharp. `pnpm audit` reports no known
+  vulnerabilities as of 2026-12-28.
+
+### Changed
+- MCP tools: error texts for invalid input are now one-line messages instead of
+  a JSON list, and `list_spaces` accepts a call without `arguments`.
+
 ## [1.3.0] — 2026-10-15
 
 Import from and export to BookStack, from the command line and the web UI;
@@ -134,6 +150,21 @@ configuration beyond the new optional `F451_IMPORT_BOOKSTACK_URLS`.
   hides a tag (`<<b>script>`) can no longer reach the Markdown as HTML; base
   URLs are trimmed without a backtracking regular expression (CodeQL, #160,
   #161).
+
+## [1.2.15] — 2026-12-28
+
+Security patch: dependency updates only, no new features. Updating is
+recommended for every installation. No breaking changes to the HTTP API, the
+page format or the configuration, and no database migration.
+
+### Security
+- Dependencies with known vulnerabilities raised, among them Next.js, Fastify,
+  the MCP SDK, zod, tiptap, undici and sharp. `pnpm audit` reports no known
+  vulnerabilities as of 2026-12-28.
+
+### Changed
+- MCP tools: error texts for invalid input are now one-line messages instead of
+  a JSON list, and `list_spaces` accepts a call without `arguments`.
 
 ## [1.2.14] — 2026-10-10
 
@@ -448,6 +479,7 @@ f451 License 1.1 — PolyForm Shield 1.0.0 with additional conditions: free to
 use, change and share, also commercially; a separate license is needed only to
 sell f451 or offer it as a paid hosted service. See `LICENSE.md`.
 
+[1.3.1]: https://github.com/rotecodefraktion/f451/releases/tag/v1.3.1
 [1.3.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.3.0
 [1.2.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.0
 [1.1.1]: https://github.com/rotecodefraktion/f451/releases/tag/v1.1.1

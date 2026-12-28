@@ -28,6 +28,7 @@ import { z } from 'zod'
 import { tokenFromExtra } from '../auth.js'
 import { apiRequest } from '../client.js'
 import { guard } from './read.js'
+import { object } from './schema.js'
 
 /** Antwort von `POST /api/pages/:id/draft` — öffnet bzw. erzeugt den Draft. */
 interface DraftState {
@@ -46,12 +47,12 @@ export function registerWriteTools(server: McpServer): void {
         'Legt eine neue Seite als Draft an (noch nicht veröffentlicht) und liefert `id`, `path`, `branch`, ' +
         '`baseSha` und den Startinhalt zurück. Danach mit update_page_draft den Inhalt schreiben, ' +
         'dann request_review. Voraussetzung: Token mit Scope "write" und ein verbundenes Forgejo-/GitHub-Konto.',
-      inputSchema: {
+      inputSchema: object({
         space: z.string().min(1).describe('Space-ID, in der die Seite entstehen soll.'),
         title: z.string().min(1).describe('Titel der neuen Seite.'),
         parentId: z.string().optional().describe('Seiten-ID der Elternseite (für eine Unterseite).'),
         templateId: z.string().optional().describe('ID einer Vorlage, aus der der Startinhalt erzeugt wird.'),
-      },
+      }),
     },
     async ({ space, title, parentId, templateId }, extra) =>
       guard(() =>
@@ -70,7 +71,7 @@ export function registerWriteTools(server: McpServer): void {
         'Öffnet eine bestehende Seite zur Bearbeitung: legt bei Bedarf den Draft-Branch an und liefert den ' +
         'aktuellen Markdown-Inhalt samt `baseSha`. Erster Schritt beim Ändern einer bestehenden Seite. ' +
         'Meldet außerdem, ob die Seite gerade von jemand anderem gesperrt ist (`lock`).',
-      inputSchema: { id: z.string().min(1).describe('Seiten-ID.') },
+      inputSchema: object({ id: z.string().min(1).describe('Seiten-ID.') }),
     },
     async ({ id }, extra) =>
       guard(async () => {
@@ -100,7 +101,7 @@ export function registerWriteTools(server: McpServer): void {
         'wird er weggelassen, ermittelt der Server den aktuellen Stand selbst. ' +
         'Bei einem Konflikt (jemand anderes hat den Draft geändert) kommt eine Fehlermeldung mit dem ' +
         'aktuellen Stand zurück — darauf neu aufsetzen statt zu überschreiben.',
-      inputSchema: {
+      inputSchema: object({
         id: z.string().min(1).describe('Seiten-ID.'),
         content: z.string().describe('Vollständiger neuer Markdown-Inhalt inklusive Frontmatter.'),
         baseSha: z
@@ -108,7 +109,7 @@ export function registerWriteTools(server: McpServer): void {
           .optional()
           .describe('SHA des Standes, auf dem die Änderung aufsetzt. Ohne Angabe wird der aktuelle Stand geholt.'),
         message: z.string().optional().describe('Commit-Nachricht.'),
-      },
+      }),
     },
     async ({ id, content, baseSha, message }, extra) =>
       guard(async () => {
@@ -138,7 +139,7 @@ export function registerWriteTools(server: McpServer): void {
         'Verwirft den Draft einer Seite: Draft-Branch, Draft-Eintrag und Sperre werden entfernt. ' +
         'Bei einer neu angelegten, nie veröffentlichten Seite verschwindet die Seite damit vollständig. ' +
         'Nicht umkehrbar.',
-      inputSchema: { id: z.string().min(1).describe('Seiten-ID.') },
+      inputSchema: object({ id: z.string().min(1).describe('Seiten-ID.') }),
     },
     async ({ id }, extra) =>
       guard(async () => {
@@ -158,10 +159,10 @@ export function registerWriteTools(server: McpServer): void {
         'Idempotent: Ist bereits eine Review offen, wird deren Stand zurückgegeben. ' +
         'Der übliche Endpunkt für einen Agenten — die Veröffentlichung (release_page) bleibt danach ' +
         'bewusst einem Menschen überlassen, sofern nicht ausdrücklich anders gewünscht.',
-      inputSchema: {
+      inputSchema: object({
         id: z.string().min(1).describe('Seiten-ID.'),
         reviewers: z.array(z.string()).optional().describe('Benutzernamen der gewünschten Reviewer.'),
-      },
+      }),
     },
     async ({ id, reviewers }, extra) =>
       guard(() =>
@@ -181,7 +182,7 @@ export function registerWriteTools(server: McpServer): void {
         'Danach ist die Änderung für alle sichtbar. Das ist der Schritt, der eine Änderung wirksam macht — ' +
         'vorher rückfragen, statt ungefragt zu veröffentlichen. ' +
         'In Spaces mit Versionierung erhöht die Freigabe zusätzlich die Version; bump und note bestimmen Sprunggröße und Changelog-Eintrag.',
-      inputSchema: {
+      inputSchema: object({
         id: z.string().min(1).describe('Seiten-ID.'),
         bump: z
           .enum(['patch', 'minor', 'major'])
@@ -202,7 +203,7 @@ export function registerWriteTools(server: McpServer): void {
             'Als Release festschreiben: eine unveränderliche Kopie dieser Fassung samt Anhängen bleibt dauerhaft lesbar. '
               + 'Nur in Spaces mit Versionierung; nur auf ausdrücklichen Wunsch setzen.',
           ),
-      },
+      }),
     },
     async ({ id, bump, note, comment, archive }, extra) =>
       guard(() =>
@@ -220,10 +221,10 @@ export function registerWriteTools(server: McpServer): void {
       description:
         'Fordert in einer offenen Review Änderungen an (Gegenstück zu release_page) — mit begründendem Kommentar. ' +
         'Nützlich, wenn der Agent als Prüfer auf einen fremden Entwurf schaut.',
-      inputSchema: {
+      inputSchema: object({
         id: z.string().min(1).describe('Seiten-ID.'),
         comment: z.string().min(1).describe('Begründung, was geändert werden soll.'),
-      },
+      }),
     },
     async ({ id, comment }, extra) =>
       guard(async () => {
