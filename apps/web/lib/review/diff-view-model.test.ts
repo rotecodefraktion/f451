@@ -25,6 +25,12 @@ describe('stripHtmlToText', () => {
     )
   })
 
+  it('decodes the numeric forms the renderer writes, and nothing twice', () => {
+    expect(stripHtmlToText('<p>R&#x26;D &#x3C;b> &#8211;</p>')).toBe('R&D <b> –')
+    expect(stripHtmlToText('<p>&amp;lt; &#x26;lt;</p>')).toBe('&lt; &lt;')
+    expect(stripHtmlToText('<p>&#x110000;</p>')).toBe('\ufffd')
+  })
+
   it('liefert einen leeren String für reines Markup ohne Text (z. B. nur ein Bild)', () => {
     expect(stripHtmlToText('<img src="x.png">')).toBe('')
   })
