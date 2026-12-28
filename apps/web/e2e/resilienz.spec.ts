@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { openTab } from './setup/open-tab'
 
 /**
  * Spec-§11-Abnahme (Phase 4b Task 5): das Störungs-Drehbuch aus
@@ -99,7 +100,7 @@ let page: Page
 
 test.beforeAll(async ({ browser }) => {
   const context = await browser.newContext()
-  page = await context.newPage()
+  page = await openTab(context)
 })
 
 test.afterAll(async () => {

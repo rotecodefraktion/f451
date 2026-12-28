@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { openTab } from './setup/open-tab'
 
 /**
  * Phase-1e-Abnahme (Plan Task 6): die vier End-to-End-Lese-Flows gegen den echten
@@ -27,7 +28,7 @@ let page: Page
 
 test.beforeAll(async ({ browser }) => {
   const context = await browser.newContext()
-  page = await context.newPage()
+  page = await openTab(context)
 })
 
 test.afterAll(async () => {

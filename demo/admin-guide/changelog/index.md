@@ -16,6 +16,13 @@ what to do after an upgrade; how to upgrade is described in
 > This page is generated from [CHANGELOG.md](https://github.com/rotecodefraktion/f451/blob/main/CHANGELOG.md)
 > in the f451 repository. Changes belong there.
 
+## Unreleased
+
+**Fixed**
+- Edit lock: closing and reopening the editor within a moment could remove the
+  new lock, so others did not see for up to 45 seconds that the page was being
+  edited.
+
 ## 1.5.0 — 2026-12-28
 
 A new graph view, a tag overview, a command palette, bookmarks and recently

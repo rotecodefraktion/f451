@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       run_e2e:
-        description: "Playwright-E2E-Lese-Flow ausführen (startet Postgres-/Forgejo-Container + next dev; teurer Browser-Install)"
+        description: "Run the Playwright browser tests (they always run on pull requests to main)"
         type: boolean
         default: false
 
@@ -44,9 +44,11 @@ jobs:
         run: pnpm --filter @f451/git-provider test:contract:github
 
   e2e:
-    # Nur auf ausdrücklichen Wunsch (workflow_dispatch mit run_e2e) — der
-    # Browser-Install + die Container-Startzeit sind zu teuer für jeden Lauf.
-    if: github.event_name == 'workflow_dispatch' && inputs.run_e2e
+    # Runs on every pull request to `main` (a release) and by hand (run_e2e).
+    # Too slow for every other run: browser install plus container start.
+    if: >-
+      (github.event_name == 'pull_request' && github.base_ref == 'main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.run_e2e)
     # Fixed: Playwright 1.55 cannot install its browser on ubuntu-latest (26.04).
     runs-on: ubuntu-24.04
     steps:
@@ -62,5 +64,5 @@ jobs:
       # automatisch auf diese Installation zurück.
       - name: Playwright-Chromium installieren
         run: pnpm --filter @f451/web exec playwright install chromium --with-deps
-      - name: E2E-Lese-Flow
+      - name: Browser tests
         run: pnpm --filter @f451/web test:e2e
