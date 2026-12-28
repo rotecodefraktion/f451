@@ -49,7 +49,8 @@ const source = readFileSync(new URL('CHANGELOG.md', root), 'utf8')
 const releases = source
   .split(/^(?=## \[)/m)
   .slice(1)
-  .filter((section) => !section.startsWith('## [Unreleased]'))
+  // "Unreleased" appears only while something is listed there.
+  .filter((section) => !/^## \[Unreleased\]\s*$/.test(section))
 if (releases.length === 0) throw new Error('CHANGELOG.md: no release found')
 
 // "Added", "Fixed" … as bold lines: the table of contents lists versions only.

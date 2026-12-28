@@ -8,6 +8,11 @@ with a new major version.
 
 ## [Unreleased]
 
+### Fixed
+- Edit lock: closing and reopening the editor within a moment could remove the
+  new lock, so others did not see for up to 45 seconds that the page was being
+  edited.
+
 ## [1.5.0] — 2026-12-28
 
 A new graph view, a tag overview, a command palette, bookmarks and recently
