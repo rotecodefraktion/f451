@@ -47,7 +47,8 @@ jobs:
     # Nur auf ausdrücklichen Wunsch (workflow_dispatch mit run_e2e) — der
     # Browser-Install + die Container-Startzeit sind zu teuer für jeden Lauf.
     if: github.event_name == 'workflow_dispatch' && inputs.run_e2e
-    runs-on: ubuntu-latest
+    # Fixed: Playwright 1.55 cannot install its browser on ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
