@@ -424,8 +424,9 @@ async function seedSecondSpace(provider: ForgejoProvider, repo: RepoRef): Promis
   await provider.writeFile(
     repo,
     'index.md',
+    // Its own id: ids are unique across spaces, a second `home` would be skipped (#7).
     `---
-id: home
+id: betrieb-home
 title: Betrieb
 lang: de
 ---

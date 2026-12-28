@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { openTab } from './setup/open-tab'
 
 /**
  * Phase-1e-Abnahme (Plan Task 6): die vier End-to-End-Lese-Flows gegen den echten
@@ -27,7 +28,7 @@ let page: Page
 
 test.beforeAll(async ({ browser }) => {
   const context = await browser.newContext()
-  page = await context.newPage()
+  page = await openTab(context)
 })
 
 test.afterAll(async () => {
@@ -51,8 +52,14 @@ test('Flow 1: Login-Gate → Mock-IdP-Login → Wiki', async () => {
 })
 
 test('Flow 2: Seitenbaum → Deployment-Seite mit ToC und Bild', async () => {
-  // Über den Seitenbaum (Sidebar) zur Deployment-Seite navigieren.
-  await page.locator('nav.tree').getByRole('link', { name: 'Deployment' }).click()
+  // Through the page tree to the Deployment page. Branches are closed by default,
+  // so open "Betrieb" (below the start page) first.
+  const tree = page.locator('nav.tree')
+  const openBranch = (title: string) =>
+    tree.locator('summary', { has: page.getByRole('link', { name: title, exact: true }) }).locator('svg').first().click()
+  await openBranch('Handbuch')
+  await openBranch('Betrieb')
+  await tree.getByRole('link', { name: 'Deployment' }).click()
   await page.waitForURL(new RegExp(`${DEPLOYMENT_PATH}$`))
 
   // Inhalt gerendert.
@@ -105,7 +112,8 @@ test('Flow 3b: „f451"-Marke ist ein Home-Link zurück ins Wiki', async () => {
   const homeLink = page.getByRole('link', { name: 'Zur Startseite' })
   await expect(homeLink).toHaveAttribute('href', '/wiki')
   await homeLink.click()
-  await page.waitForURL(/\/wiki$/)
+  // `/wiki` redirects to the start page of the first space.
+  await page.waitForURL(new RegExp(`/wiki/${SPACE}/home$`))
   await expect(page.getByRole('heading', { name: 'Handbuch', level: 1 })).toBeVisible()
 })
 

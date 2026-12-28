@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { test, expect, type Page } from '@playwright/test'
+import { openTab } from './setup/open-tab'
 
 /**
  * Phase-2c-Abnahme (Task 7): die fünf End-to-End-Editor-Flows aus dem Task-Brief
@@ -48,7 +49,7 @@ let page: Page
 
 test.beforeAll(async ({ browser }) => {
   const context = await browser.newContext()
-  page = await context.newPage()
+  page = await openTab(context)
 })
 
 test.afterAll(async () => {
@@ -118,7 +119,7 @@ test('Flow 1: Bearbeiten-Zyklus — Autosave, Moduswechsel-Flush, Verwerfen', as
 
   // „Entwurf verwerfen" — bestätigenden confirm()-Dialog annehmen.
   page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: 'Verwerfen' }).click()
+  await page.getByRole('button', { name: 'Verwerfen', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Entwurf verwerfen' }).click()
 
   // Zurück in der Leseansicht.

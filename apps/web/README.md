@@ -1,551 +1,543 @@
 # @f451/web
 
-Next.js-App-Router-Frontend der f451-Wiki-Plattform: Login-Gate, Seitenbaum,
-gerenderte Wiki-Seiten, ⌘K-Suche — und seit Phase 2c der WYSIWYG-/Markdown-
-Editor. Server Components laden über `lib/api.ts` direkt gegen `API_URL`
-(Cookie als expliziter Parameter); Client-Inseln (Editor, Suche, Kontomenü)
-fetchen relativ über die Next-Rewrites (`next.config.ts`: `/api`, `/auth`,
-`/admin`, `/media` → API) mit `credentials: 'same-origin'`.
+Next.js App Router frontend of the f451 wiki platform: login gate, page tree,
+rendered wiki pages, ⌘K search — and, since Phase 2c, the WYSIWYG/Markdown
+editor. Server Components load through `lib/api.ts` directly against `API_URL`
+(cookie as an explicit parameter); client islands (editor, search, account menu)
+fetch relative URLs through the Next rewrites (`next.config.ts`: `/api`, `/auth`,
+`/admin`, `/media` → API) with `credentials: 'same-origin'`.
 
-## Module
+## Modules
 
-- **`app/`** — App-Router-Routen: `/` (Login), `/wiki`, `/wiki/[space]`,
-  `/wiki/[space]/[pageId]` (Leseansicht), `/wiki/[space]/[pageId]/edit`
-  (Editor, Phase 2c), `/einstellungen` (Provider-Verknüpfung).
-- **`components/`** — Server- und Client-Komponenten der Leseansicht
+- **`app/`** — App Router routes: `/` (login), `/wiki`, `/wiki/[space]`,
+  `/wiki/[space]/[pageId]` (reading view), `/wiki/[space]/[pageId]/edit`
+  (editor, Phase 2c), `/einstellungen` (provider linking).
+- **`components/`** — server and client components of the reading view
   (`page-view.tsx`, `tree.tsx`, `rail.tsx`, `search-dialog.tsx`,
-  `account-menu.tsx`) sowie `components/editor/` (Phase 2c, s. u.).
-- **`lib/`** — `api.ts` (Server-seitiger API-Client), `urls.ts` (zentrale
-  URL-Helfer — JEDE Wiki-/Media-URL läuft darüber, s. dortiger Kommentar zu
-  Fallback-Ids mit Slashes/Doppelpunkt), `page-view.ts`/`snippet.ts`/`session.ts`
-  sowie `lib/editor/` (Phase 2c, s. u.).
-- **`e2e/`** — Playwright-End-to-End-Tests gegen den echten Stack, s.
-  „End-to-End-Tests" unten.
+  `account-menu.tsx`) and `components/editor/` (Phase 2c, see below).
+- **`lib/`** — `api.ts` (server-side API client), `urls.ts` (central URL
+  helpers — EVERY wiki/media URL goes through them, see the comment there about
+  fallback ids with slashes/colons), `page-view.ts`/`snippet.ts`/`session.ts`
+  and `lib/editor/` (Phase 2c, see below).
+- **`e2e/`** — Playwright end-to-end tests against the real stack, see
+  "End-to-end tests" below.
 
 ## Editor (Phase 2c)
 
-Der Editor ist EINE Client-Insel (`components/editor/editor-root.tsx`,
-`'use client'`), server-seitig nur über `app/wiki/[space]/[pageId]/edit/page.tsx`
-eingebettet (lädt Titel/Breadcrumb über die normale Lese-API, main-Ref — der
-eigentliche Draft-Inhalt kommt ausschließlich über Client-Fetches, s.
-`apps/api/README.md` Abschnitt „Draft-API").
+The editor is ONE client island (`components/editor/editor-root.tsx`,
+`'use client'`), embedded on the server side only through
+`app/wiki/[space]/[pageId]/edit/page.tsx` (loads title/breadcrumb through the
+normal read API, main ref — the actual draft content comes exclusively from
+client fetches, see `apps/api/README.md`, section "Draft API (writing)").
 
-### Client-Insel-Architektur
+### Client island architecture
 
 ```
-EditorRoot                    lädt den Draft (createDraft), entscheidet den
-  └─ EditorSession             Startmodus (checkEditorSupport), trägt
-       ├─ StatusBar            Autosave/Lock/Konflikt/Moduswechsel (Task 4/6)
-       ├─ LockBanner           für GENAU einen geladenen Draft-Stand — neu
-       ├─ WysiwygEditor        gemountet über key={draft.branch}, s. Kommentar
-       │    ├─ EditorToolbar   dort (sauberer Remount statt manuellem Reset
-       │    └─ (Tiptap)        von Autosave-Instanz/baseSha/Lock-Status nach
-       │       ui-extensions:  einem Fehler-Retry).
-       │       Slash-Menü,
-       │       [[-Autocomplete,
-       │       Media-Upload,
-       │       Table-Guard
-       ├─ RawEditor            CodeMirror 6, VOLLES Dokument inkl.
-       │    (im Roh-Modus)     Frontmatter — der einzige Frontmatter-Editor
-       ├─ ModeSwitch           in 2c (Tab-Umschalter + Normalisierungs-Dialog)
-       ├─ FindingsPanel        Validierungsbefunde (checkEditorSupport)
-       └─ ConflictDialog       409-Zusammenführungsansicht
+EditorRoot                    loads the draft (createDraft), decides the
+  └─ EditorSession             start mode (checkEditorSupport), carries
+       ├─ StatusBar            autosave/lock/conflict/mode switch (Task 4/6)
+       ├─ LockBanner           for EXACTLY one loaded draft state — newly
+       ├─ WysiwygEditor        mounted via key={draft.branch}, see the comment
+       │    ├─ EditorToolbar   there (clean remount instead of a manual reset
+       │    └─ (Tiptap)        of autosave instance/baseSha/lock status after
+       │       ui-extensions:  an error retry).
+       │       slash menu,
+       │       [[ autocomplete,
+       │       media upload,
+       │       table guard
+       ├─ RawEditor            CodeMirror 6, FULL document incl.
+       │    (in raw mode)      frontmatter — the only frontmatter editor
+       ├─ ModeSwitch           in 2c (tab toggle + normalization dialog)
+       ├─ FindingsPanel        validation findings (checkEditorSupport)
+       └─ ConflictDialog       409 merge view
 ```
 
-`EditorRoot` selbst trägt nur den Ladezustand (`loading`/`error`/`ready`);
-die gesamte Session-Verdrahtung lebt in `EditorSession`, damit ein erneuter
-`load()` (Fehler-Retry) über den `key`-Remount immer einen sauberen Zustand
-bekommt statt jedes Session-Feld einzeln zurückzusetzen.
+`EditorRoot` itself only carries the loading state (`loading`/`error`/`ready`);
+all of the session wiring lives in `EditorSession`, so that another `load()`
+(error retry) always gets a clean state through the `key` remount instead of
+resetting every session field individually.
 
-Reine Logik-Module (kein React/DOM, `lib/editor/*.test.ts`, node-vitest):
-`autosave.ts` (State-Machine), `mode-switch-core.ts` (`evaluateModeSwitch`),
-`client-api.ts` (Fetch-Wrapper), `table-guard.ts` (ProseMirror-Plugin +
-reiner Enter-Command), `slash-items.ts`/`wiki-suggest.ts`/`paste-rules.ts`
-(Filter-/Merge-/Klassifikationslogik der drei Suggestion-Flows), `upload-queue.ts`
-(Reducer für parallele Uploads), `frontmatter-offset.ts` (Zeilen-Offset
-zwischen `checkEditorSupport`s body-relativen Zeilen und den vollen
-Dokumentzeilen des Roh-Modus/Findings-Panels), `diagram.ts`/`diagram-versions.ts`
-(Pfad-/Slug-Helfer bzw. Versionszähler für Diagramm-Bilder, s. „Diagramme"
-unten), `drawio-protocol.ts` (draw.io-Embed-postMessage-Protokoll, s. dort).
-Die DOM-/Tiptap-Verdrahtung
-selbst (`ui-extensions.ts`, alle `components/editor/*.tsx`) ist bewusst
-NICHT unit-getestet — React-Popups + ihr Glue-Code sind Playwright-Terrain
-(s. „End-to-End-Tests" unten).
+Pure logic modules (no React/DOM, `lib/editor/*.test.ts`, node vitest):
+`autosave.ts` (state machine), `mode-switch-core.ts` (`evaluateModeSwitch`),
+`client-api.ts` (fetch wrapper), `table-guard.ts` (ProseMirror plugin + pure
+Enter command), `slash-items.ts`/`wiki-suggest.ts`/`paste-rules.ts`
+(filter/merge/classification logic of the three suggestion flows),
+`upload-queue.ts` (reducer for parallel uploads), `frontmatter-offset.ts` (line
+offset between `checkEditorSupport`'s body-relative lines and the full document
+lines of raw mode/findings panel), `diagram.ts`/`diagram-versions.ts`
+(path/slug helpers and version counter for diagram images, see "Diagrams"
+below), `drawio-protocol.ts` (draw.io embed postMessage protocol, see there).
+The DOM/Tiptap wiring itself (`ui-extensions.ts`, all
+`components/editor/*.tsx`) is deliberately NOT unit-tested — React popups and
+their glue code are Playwright territory (see "End-to-end tests" below).
 
-### Autosave-Vertrag (`lib/editor/autosave.ts`)
+### Autosave contract (`lib/editor/autosave.ts`)
 
-Reine, node-testbare State-Machine — kein `fetch`/`setTimeout` im Modul
-selbst, Zeit kommt immer als `now`-Parameter herein. Zustände:
-`idle → dirty(t) → saving → idle | conflict`, plus ein eigener `error`-Zustand
-nach 3 Fehlversuchen (exponentieller Backoff 2s/4s/8s).
+A pure, node-testable state machine — no `fetch`/`setTimeout` in the module
+itself, time always comes in as a `now` parameter. States:
+`idle → dirty(t) → saving → idle | conflict`, plus a separate `error` state
+after 3 failed attempts (exponential backoff 2s/4s/8s).
 
-- **Debounce:** 30 s zwischen letzter Änderung (`onChange`) und automatischem
-  Save (`dueAt()`).
-- **Sofort-Save (`flushNow`):** ausgelöst bei Moduswechsel (WYSIWYG⇄Markdown),
-  ⌘S und beim Verlassen der Seite (Routenwechsel/Tab-Close über
-  `pagehide`/`beforeunload`, dort mit `keepalive: true`). Liefert `false`
-  (kein Save), solange bereits einer läuft (in-flight-Guard — die Änderung
-  bleibt vorgemerkt) oder der Zustand `conflict` ist.
-- **`conflict` ist eingefroren:** `dueAt()` liefert `null`, `onChange` ist ein
-  No-Op, `flushNow` liefert IMMER `false` — die einzige Fortsetzung ist
-  `resolveConflict()` aus dem Konflikt-Dialog heraus („Meine Fassung
-  behalten"/„Serverstand übernehmen"). Ohne diese Sperre würde ein globaler
-  ⌘S-Handler durch den fokussierten, aber nicht-modalen Konflikt-Dialog
-  hindurch bubbeln und einen zweiten Save mit frischem Editor-Inhalt, aber
-  altem `baseSha` auslösen.
-- **409 (`saveDraft` in `lib/editor/client-api.ts`)** ist ein diskriminiertes
-  Ergebnis (`{ok:false, conflict:{currentSha, currentContent}}`), KEIN Wurf —
-  `editor-root.tsx` baut daraus `ConflictDialog`. Kein Pfad überschreibt je
-  still den Serverstand.
+- **Debounce:** 30 s between the last change (`onChange`) and the automatic
+  save (`dueAt()`).
+- **Immediate save (`flushNow`):** triggered on a mode switch
+  (WYSIWYG⇄Markdown), on ⌘S and when leaving the page (route change/tab close
+  through `pagehide`/`beforeunload`, there with `keepalive: true`). Returns
+  `false` (no save) while one is already running (in-flight guard — the change
+  stays queued) or while the state is `conflict`.
+- **`conflict` is frozen:** `dueAt()` returns `null`, `onChange` is a no-op,
+  `flushNow` ALWAYS returns `false` — the only way forward is
+  `resolveConflict()` from the conflict dialog ("Meine Fassung behalten" (Keep
+  my version)/"Serverstand übernehmen" (Keep server version)). Without this
+  block, a global ⌘S handler would bubble through the focused but non-modal
+  conflict dialog and trigger a second save with fresh editor content but the
+  old `baseSha`.
+- **409 (`saveDraft` in `lib/editor/client-api.ts`)** is a discriminated result
+  (`{ok:false, conflict:{currentSha, currentContent}}`), NOT a throw —
+  `editor-root.tsx` builds `ConflictDialog` from it. No path ever silently
+  overwrites the server state.
 
-### Offline-Puffer + Recovery (Phase 4b, Spec §9/§11)
+### Offline buffer + recovery (Phase 4b, spec §9/§11)
 
-Der Autosave-Fehlversuch (Backoff-Endzustand `error`, s. o.) puffert den
-zuletzt getippten Stand zusätzlich lokal, statt ihn nur im React-State zu
-halten — ein Tab-Close/Reload während einer Störung verliert ihn sonst.
+A failed autosave (backoff end state `error`, see above) additionally buffers
+the most recently typed state locally instead of holding it only in React
+state — otherwise a tab close/reload during an outage would lose it.
 
-- **`lib/editor/offline-buffer.ts`** (reines, DOM-freies Modul):
-  `writeOfflineDraft`/`readOfflineDraft`/`clearOfflineDraft` legen unter dem
-  Schlüssel **`f451.offline.<pageId>`** in `window.localStorage` ein
-  `OfflineDraft` ab (`content` volles Markdown inkl. Frontmatter, `baseSha`,
-  `branch`, `savedAt`). Zugriffe sind vollständig try/catch-geschützt (Safari-
-  Private-Mode, Quota, korrupter Eintrag) — ein Storage-Ausfall degradiert nie
-  zum Absturz, sondern zum `error`-Zustand ohne Puffer.
-- **Statusband:** der `saving`-Zustand aus dem 3.-Backoff-Versuch bekommt hier
-  einen eigenen Zwischenschritt — solange der Autosave noch NICHT den
-  `error`-Endzustand erreicht hat, ABER bereits ein Netzwerk-/5xx-/
-  Session-Fehler auftrat und die Pufferung gelang, zeigt die Statuszeile
-  (`components/editor/status-bar.tsx`) den byte-exakten Wortlaut
-  **„Änderungen lokal — Server nicht erreichbar"** (Gedankenstrich U+2014,
-  KEIN Bindestrich) statt „Änderungen nicht gespeichert". Aus diesem Zustand
-  heraus ist ein manueller ⌘S (`flushNow`) immer als Retry erlaubt; gelingt
-  er, räumt der Erfolgspfad in `editor-root.tsx#saveContent` den Puffer.
-  Ein `SessionExpiredError` (401 vom Server) puffert genauso wie ein
-  Netzwerk-/5xx-Fehler — der Editor-Inhalt überlebt damit auch einen
-  Session-Widerruf, s. u.
-- **Mount-Recovery (`OfflineRecoveryDialog`, `lib/editor/offline-recovery.ts`):**
-  findet `editor-root.tsx#load` beim Öffnen eines Entwurfs einen Puffer-
-  Eintrag, wird er NIE still eingespielt — `evaluateOfflineRecovery` prüft
-  erst, ob der gepufferte Inhalt überhaupt vom frisch geladenen
-  Server-Stand abweicht (identisch → still geräumt, kein Dialog). Weicht er
-  ab, zeigt ein natives `<dialog>` (kein Escape-/Backdrop-Schließen — die
-  einzigen beiden Wege heraus sind die beiden Buttons) Zeitstempel und, falls
-  der Puffer von einem inzwischen anderen Draft-Branch stammt, einen
-  Fremd-Branch-Hinweis:
-  - **„Übernehmen"** übernimmt den gepufferten Inhalt in den Editor (dirty,
-    der Puffer selbst bleibt bis zum nächsten erfolgreichen Save bestehen).
-  - **„Verwerfen"** räumt den Puffer endgültig, der Editor bleibt beim
-    Server-Stand.
-- **Session-Widerruf → Re-Login-Fallback:** trifft ein Autosave auf einen 401
-  (Session/Cookie weg), navigiert `lib/editor/client-api.ts` selbst zur
-  Login-Seite mit `?next=` zurück auf die Edit-Route — der Offline-Puffer
-  wurde davor bereits geschrieben. Nach erfolgreichem Re-Login landet die
-  Login-Transaktion automatisch wieder auf derselben Edit-Route, wo der
-  Mount-Recovery-Dialog den geretteten Stand anbietet (s. o.). Analog dazu
-  löst ein 401 VOM GIT-PROVIDER (nicht von der eigenen Session) serverseitig
-  genau einen automatischen Token-Refresh + Retry aus, bevor der Client
-  überhaupt etwas davon merkt — s. `apps/api/README.md` Abschnitt
-  „Provider-Token-Refresh".
+- **`lib/editor/offline-buffer.ts`** (pure, DOM-free module):
+  `writeOfflineDraft`/`readOfflineDraft`/`clearOfflineDraft` store an
+  `OfflineDraft` (`content` full Markdown incl. frontmatter, `baseSha`,
+  `branch`, `savedAt`) in `window.localStorage` under the key
+  **`f451.offline.<pageId>`**. All accesses are guarded by try/catch (Safari
+  private mode, quota, corrupt entry) — a storage failure never degrades into a
+  crash, only into the `error` state without a buffer.
+- **Status bar:** the `saving` state from the 3rd backoff attempt gets its own
+  intermediate step here — as long as autosave has NOT yet reached the `error`
+  end state, BUT a network/5xx/session error has already occurred and buffering
+  succeeded, the status line (`components/editor/status-bar.tsx`) shows the
+  byte-exact wording **"Änderungen lokal — Server nicht erreichbar"** (Changes
+  saved locally — server unreachable) (em dash U+2014, NOT a hyphen) instead of
+  "Änderungen nicht gespeichert" (Changes not saved). From this state a manual
+  ⌘S (`flushNow`) is always allowed as a retry; if it succeeds, the success
+  path in `editor-root.tsx#saveContent` clears the buffer. A
+  `SessionExpiredError` (401 from the server) buffers just like a network/5xx
+  error — the editor content thus also survives a session revocation, see
+  below.
+- **Mount recovery (`OfflineRecoveryDialog`, `lib/editor/offline-recovery.ts`):**
+  if `editor-root.tsx#load` finds a buffer entry when opening a draft, it is
+  NEVER applied silently — `evaluateOfflineRecovery` first checks whether the
+  buffered content differs at all from the freshly loaded server state
+  (identical → cleared silently, no dialog). If it differs, a native `<dialog>`
+  (no closing via Escape/backdrop — the only two ways out are the two buttons)
+  shows the timestamp and, if the buffer stems from a draft branch that is now
+  a different one, a foreign-branch hint:
+  - **"Übernehmen"** (Apply) takes the buffered content into the editor (dirty;
+    the buffer itself remains until the next successful save).
+  - **"Verwerfen"** (Discard) clears the buffer for good, the editor stays at
+    the server state.
+- **Session revocation → re-login fallback:** if an autosave hits a 401
+  (session/cookie gone), `lib/editor/client-api.ts` itself navigates to the
+  login page with `?next=` back to the edit route — the offline buffer has
+  already been written before that. After a successful re-login, the login
+  transaction automatically lands on the same edit route again, where the mount
+  recovery dialog offers the rescued state (see above). Similarly, a 401 FROM
+  THE GIT PROVIDER (not from the app's own session) triggers exactly one
+  automatic token refresh + retry on the server side before the client notices
+  anything at all — see `apps/api/README.md`, section "Provider token refresh".
 
-### Lock-Vertrag (Soft-Lock, `EditorSession` in `editor-root.tsx`)
+### Lock contract (soft lock, `EditorSession` in `editor-root.tsx`)
 
-Reiner Hinweis-Charakter (blockiert nie hart), Besitz **userId-basiert**
-(nicht Anzeigename — zwei Konten mit demselben Namen konnten sich sonst
-gegenseitig Locks „stehlen", s. `apps/api/README.md`), TTL 2 min
-(`LOCK_TTL_MS`, API-seitig).
+Purely advisory (never blocks hard), ownership is **userId-based** (not display
+name — two accounts with the same name could otherwise "steal" each other's
+locks, see `apps/api/README.md`), TTL 2 min (`LOCK_TTL_MS`, on the API side).
 
-- **Einstieg:** `entryGateActive` startet synchron aus der `createDraft`-Antwort
-  (kein Warten auf den ersten Heartbeat-Roundtrip — vermeidet einen kurzen
-  „editierbar"-Flackerer). Hält ein ANDERER Nutzer einen frischen Lock, startet
-  der Editor readonly, `LockBanner` zeigt „Trotzdem bearbeiten" — ein Klick
-  schaltet bewusst frei (`handleOverride`), KEIN automatisches Übernehmen.
-- **Heartbeat:** alle 45 s (`HEARTBEAT_INTERVAL_MS`, deutlich unter der
-  2-min-TTL, damit Latenz zwischen zwei Heartbeats den eigenen Lock nie
-  ablaufen lässt), läuft NICHT solange `entryGateActive` gilt. Ein fehlgeschlagener
-  Heartbeat blockiert nichts (reiner Hinweis) — der nächste Intervall-Tick
-  versucht es erneut.
-- **Verlassen gibt den Lock frei** — bei echtem React-Unmount (Routenwechsel)
-  UND bei `pagehide`/`beforeunload` (Tab-Close, kein React-Unmount). **Bugfix
-  (Phase 2c Task 7, per E2E gefunden):** dieser Release-Effect darf NUR an
-  `pageId` hängen, nicht an `saveContent`/`readCurrentContent` — letztere sind
-  über `mode` gekoppelt (`readCurrentContent` hängt direkt von `[mode]` ab),
-  ein Moduswechsel hätte sonst bei JEDEM Wechsel WYSIWYG⇄Markdown einen
-  Effect-Teardown samt `releaseLock` ausgelöst (der eigene Lock wäre beim
-  bloßen Umschalten des Editor-Modus verloren gegangen — Spec: „Verlassen
-  gibt ihn frei", nicht „Moduswechsel"). Die beiden Callbacks werden dafür
-  über Refs referenziert (immer aktuell, ohne im Dependency-Array zu stehen).
+- **Entry:** `entryGateActive` starts synchronously from the `createDraft`
+  response (no waiting for the first heartbeat round trip — avoids a brief
+  "editable" flicker). If ANOTHER user holds a fresh lock, the editor starts
+  read-only and `LockBanner` shows "Trotzdem bearbeiten" (Edit anyway) — a
+  click unlocks deliberately (`handleOverride`), NO automatic takeover.
+- **Heartbeat:** every 45 s (`HEARTBEAT_INTERVAL_MS`, well below the 2-min TTL,
+  so that latency between two heartbeats never lets one's own lock expire),
+  does NOT run while `entryGateActive` applies. A failed heartbeat blocks
+  nothing (purely advisory) — the next interval tick tries again.
+- **Leaving releases the lock** — on a real React unmount (route change) AND on
+  `pagehide`/`beforeunload` (tab close, no React unmount). **Bugfix (Phase 2c
+  Task 7, found by E2E):** this release effect may depend ONLY on `pageId`, not
+  on `saveContent`/`readCurrentContent` — the latter are coupled through `mode`
+  (`readCurrentContent` depends directly on `[mode]`), so a mode switch would
+  otherwise have triggered an effect teardown including `releaseLock` on EVERY
+  WYSIWYG⇄Markdown switch (one's own lock would have been lost by merely
+  toggling the editor mode — spec: "leaving releases it", not "mode switch").
+  The two callbacks are therefore referenced through refs (always current,
+  without being in the dependency array).
 
-### Moduswechsel-Regeln (`lib/editor/mode-switch-core.ts`)
+### Mode switch rules (`lib/editor/mode-switch-core.ts`)
 
-- **WYSIWYG → Markdown:** immer erlaubt, `flushNow` läuft VOR dem Wechsel.
-- **Markdown → WYSIWYG:** über `evaluateModeSwitch(fullMarkdown)`
-  (baut auf `checkEditorSupport` aus `@f451/editor` auf, „wirft nie"), drei
-  Ausgänge:
-  1. `allowed:false` — mindestens ein nicht abbildbarer Knoten (rohes HTML,
-     Fußnoten, Referenz-Links/-Bilder/-Definitionen). Der Wechsel wird
-     VERWEIGERT, der WYSIWYG-Tab bleibt inaktiv (mit Begründung im
-     Tab-`title`), das Befund-Panel öffnet mit der vollen Liste.
-  2. `allowed:true, needsConfirmation:true` — jeder Knoten ist abbildbar, aber
-     der Roundtrip verändert Bytes (andere Bullet-Zeichen, Setext- statt
-     ATX-Headings, …). Ein Bestätigungsdialog zeigt `canonicalBody` VOR jedem
-     Verlust; erst nach „Normalisieren und wechseln" wird übernommen.
-  3. `allowed:true, needsConfirmation:false` — kanonisch oder nur
-     `frontmatter`-Befunde (der WYSIWYG-Editor rührt das Frontmatter ohnehin
-     nicht an) — direkter Wechsel.
+- **WYSIWYG → Markdown:** always allowed, `flushNow` runs BEFORE the switch.
+- **Markdown → WYSIWYG:** through `evaluateModeSwitch(fullMarkdown)` (builds on
+  `checkEditorSupport` from `@f451/editor`, "never throws"), three outcomes:
+  1. `allowed:false` — at least one node that cannot be represented (raw HTML,
+     footnotes, reference links/images/definitions). The switch is REFUSED, the
+     WYSIWYG tab stays inactive (with the reason in the tab `title`), the
+     findings panel opens with the full list.
+  2. `allowed:true, needsConfirmation:true` — every node can be represented,
+     but the roundtrip changes bytes (different bullet characters, Setext
+     instead of ATX headings, …). A confirmation dialog shows `canonicalBody`
+     BEFORE any loss; it is applied only after "Normalisieren und wechseln"
+     (Normalize and switch).
+  3. `allowed:true, needsConfirmation:false` — canonical, or only `frontmatter`
+     findings (the WYSIWYG editor does not touch the frontmatter anyway) —
+     direct switch.
 
-  Startmodus (`EditorRoot`): `canEdit:false` erzwingt den Roh-Modus beim
-  ersten Laden — derselbe `checkEditorSupport`-Report, den `evaluateModeSwitch`
-  intern für spätere Wechsel nutzt.
-- **Tabellenzellen können UI-seitig keinen zweiten Block aufnehmen**
-  (`lib/editor/table-guard.ts`): Enter in einer Zelle springt zur nächsten
-  Zelle statt den Absatz zu splitten, ein `filterTransaction`-Sicherheitsnetz
-  verwirft jede Transaktion, die trotzdem eine ≠1-Block-Zelle erzeugt (Paste,
-  Markdown-Shortcuts, Drag&Drop). Der 2b-Hard-Throw in `docToMarkdown` (mehr
-  als ein Block/Nicht-Absatz-Block in einer Zelle) ist dadurch im UI-Betrieb
-  unerreichbar — von `editor.spec.ts` (Flow 2) als Regressionsschutz bewiesen.
+  Start mode (`EditorRoot`): `canEdit:false` forces raw mode on first load —
+  the same `checkEditorSupport` report that `evaluateModeSwitch` uses
+  internally for later switches.
+- **Table cells cannot take a second block through the UI**
+  (`lib/editor/table-guard.ts`): Enter in a cell jumps to the next cell instead
+  of splitting the paragraph, and a `filterTransaction` safety net rejects any
+  transaction that still produces a cell with ≠1 blocks (paste, Markdown
+  shortcuts, drag & drop). The 2b hard throw in `docToMarkdown` (more than one
+  block/a non-paragraph block in a cell) is therefore unreachable in UI
+  operation — proven by `editor.spec.ts` (flow 2) as regression protection.
 
-### Media-Upload
+### Media upload
 
-Toolbar-Button/Slash-Item „Bild" triggern denselben Custom-Command
-(`editor.commands.triggerImageUpload()`) wie ein Drop/Paste-Event den
-Upload-Pfad — beide landen in `wysiwyg-editor.tsx#handleImageFiles`
-(sequenziell hochgeladen, Fehler GESAMMELT statt überschrieben,
-`lib/editor/upload-queue.ts`). Anzeige im Editor läuft über
-`?ref=draft` (`GET /media/:pageId/*`, s. `apps/api/README.md`), damit frisch
-hochgeladene Bilder rendern, bevor der Draft gespeichert ist.
+The toolbar button/slash item "Bild/Datei" (Image/File) triggers the same custom command
+(`editor.commands.triggerImageUpload()`) as a drop/paste event triggers the
+upload path — both end up in `wysiwyg-editor.tsx#handleImageFiles` (uploaded
+sequentially, errors COLLECTED instead of overwritten,
+`lib/editor/upload-queue.ts`). Display in the editor runs through `?ref=draft`
+(`GET /media/:pageId/*`, see `apps/api/README.md`), so that freshly uploaded
+images render before the draft is saved.
 
-**Bugfix (Phase 2c Task 7, per E2E gefunden):** `lib/urls.ts#mediaHref` hängte
-das `_media/`-Präfix der Markdown-Bildreferenz (`_media/diagramm.png`)
-UNVERÄNDERT an den URL-Pfad an — die Server-Route baut den Git-Pfad aber
-bereits selbst als `<Seitenordner>/_media/<Wildcard>`, ein verbliebenes
-Präfix ergab serverseitig ein doppeltes `_media/_media/…` und damit einen
-404 (weder das Seed-Bild noch ein frisch hochgeladenes Draft-Bild luden im
-Editor). `mediaHref` entfernt das führende `_media/`-Segment jetzt, bevor es
-den URL-Pfad baut — konsistent zum Bild-Src-Rewriting der Leseansicht
-(`apps/api/src/indexer/index-space.ts`), das denselben Server-Vertrag
-korrekt bedient.
+**Bugfix (Phase 2c Task 7, found by E2E):** `lib/urls.ts#mediaHref` appended the
+`_media/` prefix of the Markdown image reference (`_media/diagramm.png`)
+UNCHANGED to the URL path — but the server route already builds the Git path
+itself as `<page folder>/_media/<wildcard>`, so a leftover prefix produced a
+doubled `_media/_media/…` on the server side and thus a 404 (neither the seed
+image nor a freshly uploaded draft image loaded in the editor). `mediaHref` now
+removes the leading `_media/` segment before building the URL path —
+consistent with the image src rewriting of the reading view
+(`apps/api/src/indexer/index-space.ts`), which serves the same server contract
+correctly.
 
-### Diagramme (Phase 3e)
+### Diagrams (Phase 3e)
 
-Bild-Nodes mit `src`-Endung `.drawio.svg`/`.excalidraw.svg` (`lib/editor/diagram.ts#diagramKind`)
-rendern in der NodeView (`ui-extensions.ts`) mit einem schwebenden „Diagramm
-bearbeiten"-Button statt als einfaches `<img>` — in der Leseansicht (reines
-Markdown-Rendering, keine ProseMirror-NodeView) bleibt es dagegen ein
-gewöhnliches Bild ohne Button. Die Slash-Items „draw.io-Diagramm"/„Excalidraw"
-fragen per `window.prompt` einen Namen ab (transliteriert/slugifiziert via
-`diagramSlug`) und legen einen neuen `_media/<slug>.drawio.svg`bzw.
-`_media/<slug>.excalidraw.svg`-Eintrag an (`ifAbsent`-Save — ein Namenskonflikt
-zeigt „Eine Datei mit diesem Namen existiert bereits." im Dialog, der Dialog
-bleibt offen); „Diagramm bearbeiten" öffnet denselben Dialog im
-Überschreiben-Modus für das bestehende Bild. Beide Dialoge sind natives
-`<dialog class="diagram-dialog">` (kein Mockup-Vorbild).
+Image nodes whose `src` ends in `.drawio.svg`/`.excalidraw.svg`
+(`lib/editor/diagram.ts#diagramKind`) render in the NodeView
+(`ui-extensions.ts`) with a floating "Diagramm bearbeiten" (Edit diagram) button
+instead of as a plain `<img>` — in the reading view (pure Markdown rendering, no
+ProseMirror NodeView), by contrast, it remains an ordinary image without a
+button. The slash items "draw.io-Diagramm" (draw.io diagram)/"Excalidraw" ask
+for a name via `window.prompt` (transliterated/slugified by `diagramSlug`) and
+create a new `_media/<slug>.drawio.svg` or `_media/<slug>.excalidraw.svg` entry
+(`ifAbsent` save — a name conflict shows "Eine Datei mit diesem Namen existiert
+bereits." (A file with this name already exists.) in the dialog, which stays
+open); "Diagramm bearbeiten" opens the same dialog in overwrite mode for the
+existing image. Both dialogs are native `<dialog class="diagram-dialog">` (no
+mockup model).
 
-`components/editor/drawio-dialog.tsx` bettet einen **selbst gehosteten**
-draw.io-Editor per `<iframe>` ein (Embed-Modus, `proto=json` — s.
-`lib/editor/drawio-protocol.ts` für das reine, DOM-freie postMessage-Protokoll;
-`noSaveBtn=1` macht „Save & Exit" den einzigen Speichern-Weg, dessen `save`-
-Event laut Beobachtung gegen den echten `jgraph/drawio`-Container KEIN
-`exit`-Feld trägt — ein fehlendes Feld gilt deshalb als `exit:true`). Die
-iframe-URL kommt aus `NEXT_PUBLIC_DRAWIO_URL` (wie `API_URL` eine
-BUILD-Zeit-Variable, s. `Dockerfile`/`deploy/wiki/docker-compose.yml`) — im
-lokalen Dev-Betrieb ohne gesetzte Variable fällt sie auf das öffentliche
-`https://embed.diagrams.net` zurück. Im Compose-Deploy läuft stattdessen der
-`drawio`-Service (`jgraph/drawio`, Port 8081) — `deploy/wiki/.env.example`
-setzt `NEXT_PUBLIC_DRAWIO_URL=http://localhost:8081` als Beispielwert; die
-URL muss vom BROWSER aus erreichbar sein (anders als `API_URL`, das den
-internen Docker-Netzwerknamen der `api` nutzt).
+`components/editor/drawio-dialog.tsx` embeds a **self-hosted** draw.io editor
+via `<iframe>` (embed mode, `proto=json` — see `lib/editor/drawio-protocol.ts`
+for the pure, DOM-free postMessage protocol; `noSaveBtn=1` makes "Save & Exit"
+the only way to save, and its `save` event, as observed against the real
+`jgraph/drawio` container, carries NO `exit` field — a missing field is
+therefore treated as `exit:true`). The iframe URL comes from
+`NEXT_PUBLIC_DRAWIO_URL` (like `API_URL` a BUILD-time variable, see
+`Dockerfile`/`deploy/wiki/docker-compose.yml`) — in local dev without the
+variable set it falls back to the public `https://embed.diagrams.net`. In the
+Compose deployment the `drawio` service (`jgraph/drawio`, port 8081) runs
+instead — `deploy/wiki/.env.example` sets
+`NEXT_PUBLIC_DRAWIO_URL=http://localhost:8081` as an example value; the URL must
+be reachable from the BROWSER (unlike `API_URL`, which uses the internal Docker
+network name of `api`).
 
-`components/editor/excalidraw-dialog.tsx` bettet **`@excalidraw/excalidraw`
-als echte React-Komponente** ein (kein externer Dienst, kein iframe) —
-`lib/editor/excalidraw-io.ts` exportiert die Szene über `exportToSvg` MIT
-eingebetteter Szene (`exportEmbedScene: true`, IMMER gesetzt, auch bei einer
-leeren Szene) als SVG-Text mit `<!-- payload-… -->`-Kommentaren, die
-`sanitizeSvg` (`apps/api`, Phase-1-Sanitizer) ausdrücklich erhält — ohne diese
-Kommentare wäre eine gespeicherte `.excalidraw.svg` nicht mehr über
-`loadFromBlob`/`sceneFromSvgText` re-editierbar. „Speichern und schließen"
-schließt den Dialog immer bei Erfolg (kein optionales `exit`-Flag wie bei
-draw.io).
+`components/editor/excalidraw-dialog.tsx` embeds **`@excalidraw/excalidraw` as a
+real React component** (no external service, no iframe) —
+`lib/editor/excalidraw-io.ts` exports the scene via `exportToSvg` WITH the scene
+embedded (`exportEmbedScene: true`, ALWAYS set, even for an empty scene) as SVG
+text with `<!-- payload-… -->` comments, which `sanitizeSvg` (`apps/api`,
+Phase 1 sanitizer) explicitly preserves — without these comments a saved
+`.excalidraw.svg` could no longer be re-edited through
+`loadFromBlob`/`sceneFromSvgText`. "Speichern und schließen" (Save and close)
+always closes the dialog on success (no optional `exit` flag as with draw.io).
 
 ## Workflow (Phase 2d)
 
-Die Leseansicht und der Editor tragen seit Phase 2d den kompletten
-Freigabe-Workflow (Spec §4/9) — die UI leitet ihn ausschließlich aus dem, was
-`apps/api` ableitet (Branch-Existenz + offener-PR-Suche, s. `apps/api/README.md`
-Abschnitt „Draft-API (Schreiben)"), **kein eigenes Client-seitiges
-Status-Feld**.
+Since Phase 2d the reading view and the editor carry the complete release
+workflow (spec §4/9) — the UI derives it exclusively from what `apps/api`
+derives (branch existence + open-PR lookup, see `apps/api/README.md`, section
+"Draft API (writing)"), **no client-side status field of its own**.
 
-- **Chips/Notices in der Leseansicht** (`components/page-view.tsx`): `.chip.rel`
-  „Released" (Default, kein Draft), `.chip.work` „Entwurf" (Draft ohne offenen
-  PR), `.chip.rev` „In Review" (offener Review-PR), `.chip.arch` „Archiviert".
-  `.notice.draft` erscheint zusätzlich für JEDEN Nutzer mit Schreibrecht,
-  sobald ein Draft existiert (Text unterscheidet `working`/`review`, Link
-  „Entwurf ansehen →" zeigt je nach Zustand auf `/edit` oder `/review`);
-  `.notice.lock` zusätzlich, wenn ein ANDERER Nutzer gerade den Draft hält.
-- **„+ Neue Seite"** (`components/new-page-button.tsx`, im Kopf des
-  Seitenbaums): Dialog mit Titel + sichtbarer Eltern-Wahl (aktuelle
-  Seite/Space-Wurzel, kein Baum-Picker — YAGNI). Legt die Seite als
-  **Draft-only** an (`POST /api/pages`, s. `apps/api/README.md`) und öffnet
-  direkt den Editor mit `# <Titel>` als Startinhalt — die Seite erscheint erst
-  nach ihrem ersten Release im Seitenbaum/in der Leseansicht.
-- **„Review anfordern"/„Auf letzte Freigabe zurücksetzen"** (`StatusBar`,
-  `components/editor/status-bar.tsx`, s. „Editor (Phase 2c)" oben für den
-  Rest der Statuszeile): flushen den Autosave sofort (Muster Moduswechsel)
-  vor dem jeweiligen Aufruf. Der Reset (`POST /api/pages/:id/draft/update`
-  `{strategy:'take-main'}`) hat einen eigenen Fehlerpfad — schlägt er NACH
-  dem Verwerfen des alten Branches fehl (`preservedContent` im 502-Body, s.
-  `apps/api/README.md` „Content-Verlust-Fenster"), zeigt `ResetRecoveryDialog`
-  (`components/editor/reset-recovery-dialog.tsx`) den geretteten Inhalt
-  ungekürzt an; „Inhalt in den Editor übernehmen" markiert ihn als
-  ausstehende Änderung, der nächste Autosave sichert ihn regulär. Kein
-  automatisches `alert()`+Verwerfen — das wäre der stille Verlust, den diese
-  Route explizit vermeidet.
-- **Review-Seite** (`/wiki/[space]/[pageId]/review`, Server Component
-  `app/wiki/[space]/[pageId]/review/page.tsx` + zwei Client-Inseln):
-  - `DiffView` (`components/review/diff-view.tsx`) — Tabs „Visuell"/„Markdown"
-    (`.viewbar`), visuelle Blöcke aus `GET .../review`s `diff.blocks`
-    (`.dchange.add`/`.dchange.chg` für neue/geänderte Blöcke, Wort-Diff via
-    `ins.add`/`del.rm` INNERHALB eines geänderten Blocks, `<details
-    class="removed">` für entfernte Blöcke — s. `apps/api/README.md`
-    „Bekannte Vereinfachungen der Diff-Engine": Wort-Diff läuft auf der
-    Markdown-**Quelle**, nicht dem gerenderten Rich-Text). Die Rail
-    (`.rail .rsum`) zeigt dieselbe `diff.summary`-Zählung als Badges.
-  - `ReviewView` (`components/review/review-view.tsx`) — „Freigeben &
-    mergen" (Kommentar optional) und „Änderungen anfragen" (Kommentar
-    Pflicht). Ist `pr.mergeable === false`, erscheint `.notice.conflict` und
-    der Merge-Button ist `disabled` (mit Begründung im `title`) — „Entwurf
-    aktualisieren" öffnet einen Strategie-Dialog (`.update-strategy-dialog`,
-    identisches Baustein-Muster wie `ConflictDialog` im Editor): „main
-    übernehmen" (`take-main`, verwirft den Draft komplett) oder „Meine
-    Fassung behalten" (`keep-mine`, behält den Text, warnt vor Media-Verlust
-    falls zutreffend) — danach `router.refresh()`, ein frischer Server-Stand
-    setzt einen client-seitigen Konflikt-Override IMMER zurück (nie ein
-    veralteter Zustand nach der Aktualisierung).
-  - Ein Provider-`403` beim Merge-Versuch selbst ist die vollständige
-    Berechtigungsantwort (kein eigenes Freigabe-Recht-Feld, Spec §7) — die UI
-    zeigt ihn als generische Fehlermeldung, keine gesonderte
-    Nicht-berechtigt-Ansicht.
-  - **Fix (Task 8, per E2E gefunden):** nach erfolgreichem Merge folgt auf
-    `router.push(wikiPageHref(...))` zusätzlich `router.refresh()` — die
-    Space-Layout-Route (Seitenbaum) sitzt im selben Next-Router-Segment-Baum
-    wie `/review` und die Leseansicht; ein reiner `push` behielt deren
-    gecachten Stand bei (App-Router-Soft-Navigation), eine GERADE ERST über
-    diesen Weg gemergte neue Seite (Draft-only, „+ Neue Seite") erschien im
-    Seitenbaum deshalb nicht, solange derselbe Tab ohne harten Reload
-    weiterlief.
+- **Chips/notices in the reading view** (`components/page-view.tsx`): `.chip.released`
+  "Released" (default, no draft), `.chip.working` "Entwurf" (Draft) (draft without
+  an open PR), `.chip.review` "In Review" (open review PR), `.chip.archived`
+  "Archiviert" (Archived). `.notice.draft` additionally appears for EVERY user
+  with write access as soon as a draft exists (the text distinguishes
+  `working`/`review`, the link "Entwurf ansehen →" (View draft →) points to
+  `/edit` or `/review` depending on the state); `.notice.lock` additionally when
+  ANOTHER user is currently holding the draft.
+- **"Neue Seite anlegen"** (New page) (`components/new-page-button.tsx`, in the
+  header of the page tree): dialog with a title + visible parent choice (current
+  page/space root, no tree picker — YAGNI). Creates the page as **draft-only**
+  (`POST /api/pages`, see `apps/api/README.md`) and opens the editor directly
+  with `# <Titel>` as initial content — the page appears in the page tree/reading
+  view only after its first release.
+- **"Review anfordern" (Request review)/"Auf letzte Freigabe zurücksetzen"
+  (Reset to last release)** (`StatusBar`, `components/editor/status-bar.tsx`,
+  see "Editor (Phase 2c)" above for the rest of the status line): flush autosave
+  immediately (same pattern as the mode switch) before the respective call. The
+  reset (`POST /api/pages/:id/draft/update` `{strategy:'take-main'}`) has its own
+  error path — if it fails AFTER the old branch has been discarded
+  (`preservedContent` in the 502 body, see `apps/api/README.md`, "Content loss window + recovery"), `ResetRecoveryDialog`
+  (`components/editor/reset-recovery-dialog.tsx`) shows the rescued content
+  untruncated; "Inhalt in den Editor übernehmen" (Apply content to the editor)
+  marks it as a pending change, and the next autosave saves it regularly. No
+  automatic `alert()`+discard — that would be the silent loss this route
+  explicitly avoids.
+- **Review page** (`/wiki/[space]/[pageId]/review`, Server Component
+  `app/wiki/[space]/[pageId]/review/page.tsx` + two client islands):
+  - `DiffView` (`components/review/diff-view.tsx`) — tabs "Visuell"
+    (Visual)/"Markdown" (`.viewbar`), visual blocks from `GET .../review`'s
+    `diff.blocks` (`.dchange.add`/`.dchange.chg` for new/changed blocks, word
+    diff via `ins.add`/`del.rm` WITHIN a changed block, `<details
+    class="removed">` for removed blocks — see `apps/api/README.md`, "Known
+    simplifications of the diff engine": the word diff runs on the Markdown
+    **source**, not on the rendered rich text). The rail (`.rail .rsum`) shows
+    the same `diff.summary` count as badges.
+  - `ReviewView` (`components/review/review-view.tsx`) — "Freigeben & mergen"
+    (Approve & merge) (comment optional) and "Änderungen anfragen" (Request
+    changes) (comment required). If `pr.mergeable === false`, `.notice.conflict`
+    appears and the merge button is `disabled` (with the reason in the `title`)
+    — "Entwurf aktualisieren" (Update draft) opens a strategy dialog
+    (`.update-strategy-dialog`, the same building-block pattern as
+    `ConflictDialog` in the editor): "main übernehmen" (Take main)
+    (`take-main`, discards the draft completely) or "Meine Fassung behalten"
+    (`keep-mine`, keeps the text, warns about media loss if applicable) — then
+    `router.refresh()`; a fresh server state ALWAYS resets a client-side
+    conflict override (never a stale state after the update).
+  - A provider `403` on the merge attempt itself is the complete authorization
+    answer (no separate release-permission field, spec §7) — the UI shows it as
+    a generic error message, no dedicated not-authorized view.
+  - **Fix (Task 8, found by E2E):** after a successful merge,
+    `router.push(wikiPageHref(...))` is additionally followed by
+    `router.refresh()` — the space layout route (page tree) sits in the same
+    Next router segment tree as `/review` and the reading view; a plain `push`
+    kept its cached state (App Router soft navigation), so a new page merged
+    JUST NOW this way (draft-only, "Neue Seite anlegen") did not appear in the page
+    tree as long as the same tab kept running without a hard reload.
 
-## Security-Header (Phase 4a Task 4)
+## Security headers (Phase 4a Task 4)
 
-Die `Content-Security-Policy` (Spec §7: iframes NUR draw.io-Embed und
-youtube-nocookie) baut **`middleware.ts`** pro Request mit einem frischen
-Nonce (offizielles Next-App-Router-CSP-Muster); die request-unabhängigen
-Header `X-Content-Type-Options: nosniff`/`Referrer-Policy: same-origin`
-setzt weiterhin `next.config.ts`s `headers()` — sie gehören auch auf die
-`_next/static`-Asset-Antworten, die der Middleware-Matcher bewusst ausnimmt.
+The `Content-Security-Policy` (spec §7: iframes ONLY for the draw.io embed and
+youtube-nocookie) is built by **`middleware.ts`** per request with a fresh nonce
+(the official Next App Router CSP pattern); the request-independent headers
+`X-Content-Type-Options: nosniff`/`Referrer-Policy: same-origin` are still set
+by `next.config.ts`'s `headers()` — they also belong on the `_next/static` asset
+responses, which the middleware matcher deliberately excludes.
 
 ```
-default-src 'self'; script-src 'self' 'nonce-<per-Request>'
+default-src 'self'; script-src 'self' 'nonce-<per-request>'
   [Dev: + 'unsafe-eval']; style-src 'self' 'unsafe-inline';
   img-src 'self' data: blob: https://i.ytimg.com;
-  frame-src https://www.youtube-nocookie.com <drawio-Origin>;
+  frame-src https://www.youtube-nocookie.com <drawio-origin>;
   connect-src 'self' [Dev: + ws:]; font-src 'self' data:;
   worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self';
   form-action 'self'
 ```
 
-- **Warum Nonce statt Hash** (Fix-Runde 1, Review-Blocker): der App Router
-  streamt seine Hydration-Payload über PER-REQUEST-GENERIERTE Inline-Skripte
-  (`self.__next_f.push(...)`) — ein zur Build-Zeit fixierter sha256-Hash kann
-  sie prinzipiell nicht abdecken, eine statische Hash-CSP blockt damit JEDE
-  Hydration. Die Middleware legt die Nonce-CSP in die REQUEST-Header (daraus
-  liest Next den Nonce und hängt ihn automatisch an alle EIGENEN
-  Inline-Skripte) und in die RESPONSE-Header (die durchgesetzte CSP); das
-  Inline-Theme-Script (`app/layout.tsx`, `NO_FLASH_THEME` — setzt `data-theme`
-  VOR dem ersten Paint gegen FOUC) liest den Nonce aus dem
-  `x-nonce`-Request-Header via `headers()`. Das macht alle Routen dynamisch —
-  eine per-Request-CSP schließt statisches Prerendering des Dokuments
-  prinzipbedingt aus (alle Seiten-Routen waren es ohnehin).
-- **`frame-src`**: `https://www.youtube-nocookie.com` (fest, s.
-  `lib/youtube.ts#youtubeEmbedSrc`) plus die draw.io-Origin — hergeleitet aus
-  `NEXT_PUBLIC_DRAWIO_URL` mit demselben Fallback wie
-  `lib/editor/drawio-protocol.ts#drawioBaseUrl()` (`https://embed.diagrams.net`
-  ohne gesetzte Variable; die zweizeilige Fallback-Logik ist bewusst
-  dupliziert, beide Stellen kommentieren aufeinander). **Kopplung**: ändert
-  sich `NEXT_PUBLIC_DRAWIO_URL` (z. B. Compose-Deploy gegen den
-  `drawio`-Service, s. „Diagramme" oben), MUSS die Variable zur Build-Zeit
-  gesetzt sein (`NEXT_PUBLIC_*` wird beim Build in die Middleware inline
-  kompiliert), sonst blockt `frame-src` das echte draw.io-iframe.
-  **Fail-Fast**: ein nicht als URL parsbarer Wert lässt `new URL()` beim
-  Middleware-Init werfen — die App startet dann gar nicht erst mit einer
-  kaputten CSP.
-- **`img-src … https://i.ytimg.com`**: YouTube-Vorschaubilder
+- **Why a nonce instead of a hash** (fix round 1, review blocker): the App
+  Router streams its hydration payload through inline scripts GENERATED PER
+  REQUEST (`self.__next_f.push(...)`) — a sha256 hash fixed at build time cannot
+  cover them in principle, so a static hash CSP blocks EVERY hydration. The
+  middleware puts the nonce CSP into the REQUEST headers (from which Next reads
+  the nonce and automatically attaches it to all of its OWN inline scripts) and
+  into the RESPONSE headers (the enforced CSP); the inline theme script
+  (`app/layout.tsx`, `NO_FLASH_THEME` — sets `data-theme` BEFORE the first paint
+  to prevent FOUC) reads the nonce from the `x-nonce` request header via
+  `headers()`. This makes all routes dynamic — a per-request CSP inherently
+  rules out static prerendering of the document (all page routes were dynamic
+  anyway).
+- **`frame-src`**: `https://www.youtube-nocookie.com` (fixed, see
+  `lib/youtube.ts#youtubeEmbedSrc`) plus the draw.io origin — derived from
+  `NEXT_PUBLIC_DRAWIO_URL` with the same fallback as
+  `lib/editor/drawio-protocol.ts#drawioBaseUrl()`
+  (`https://embed.diagrams.net` without the variable set; the two-line fallback
+  logic is deliberately duplicated, and both places have comments referring to
+  each other). **Coupling**: if `NEXT_PUBLIC_DRAWIO_URL` changes (e.g. a Compose
+  deployment against the `drawio` service, see "Diagrams" above), the variable
+  MUST be set at build time (`NEXT_PUBLIC_*` is compiled inline into the
+  middleware during the build), otherwise `frame-src` blocks the real draw.io
+  iframe. **Fail fast**: a value that cannot be parsed as a URL makes
+  `new URL()` throw during middleware initialization — the app then does not
+  even start with a broken CSP.
+- **`img-src … https://i.ytimg.com`**: YouTube thumbnails
   (`packages/markdown/src/render.ts`, `i.ytimg.com/vi/<id>/hqdefault.jpg`) —
-  „Thumbnail zuerst, iframe erst per Klick" (Phase 3d).
-- **Dev-Abweichung** (`NODE_ENV !== 'production'`): NUR `'unsafe-eval'` in
-  `script-src` (Webpacks HMR-Runtime/React Refresh nutzt `eval()`/`new
-  Function()`) und `ws:` in `connect-src` (HMR-WebSocket) — empirisch
-  kalibriert gegen `next dev` + Playwright-Konsolen-Probe. KEIN
-  `'unsafe-inline'`: mit Nonce-CSP im Request versieht Next auch im Dev-Modus
-  alle eigenen Inline-Skripte mit dem Nonce. Die CSP ist im Dev-/E2E-Betrieb
-  AKTIV (kein Bypass) — die volle E2E-Suite läuft unter derselben Härte wie
-  Produktion, abzüglich dieser beiden HMR-Lockerungen.
-- **Rewrites bleiben unberührt**: der Middleware-Matcher nimmt
-  `/api`/`/auth`/`/admin`/`/media` (und `_next/static`/`_next/image`) aus —
-  die Rewrites proxien direkt zur API durch, diese Antworten tragen NICHT die
-  Web-CSP, sondern die eigenen API-Header (`apps/api/src/app.ts`s globaler
-  `onSend`-Hook bzw. `routes/media.ts`s sandboxte `Content-Security-Policy`,
-  s. `apps/api/README.md`).
+  "thumbnail first, iframe only on click" (Phase 3d).
+- **Dev deviation** (`NODE_ENV !== 'production'`): ONLY `'unsafe-eval'` in
+  `script-src` (webpack's HMR runtime/React Refresh uses `eval()`/`new
+  Function()`) and `ws:` in `connect-src` (HMR WebSocket) — calibrated
+  empirically against `next dev` + a Playwright console probe. NO
+  `'unsafe-inline'`: with a nonce CSP in the request, Next adds the nonce to all
+  of its own inline scripts in dev mode too. The CSP is ACTIVE in dev/E2E
+  operation (no bypass) — the full E2E suite runs under the same strictness as
+  production, minus these two HMR relaxations.
+- **Rewrites remain untouched**: the middleware matcher excludes
+  `/api`/`/auth`/`/admin`/`/media` (and `_next/static`/`_next/image`) — the
+  rewrites proxy straight through to the API; these responses do NOT carry the
+  web CSP but the API's own headers (the global `onSend` hook in
+  `apps/api/src/app.ts` and the sandboxed `Content-Security-Policy` of
+  `routes/media.ts`, see `apps/api/README.md`).
 
-## End-to-End-Tests (Playwright)
+## End-to-end tests (Playwright)
 
-`e2e/lese-ui.spec.ts` (Phase 1e) deckt die vier Lese-Flows ab (Login-Gate →
-Mock-IdP-Login, Seitenbaum → Seite mit ToC/Bild, ⌘K-Suche, Logout-Gate).
-`e2e/editor.spec.ts` (Phase 2c Task 7) deckt den Editor ab, serielle Flows
-gegen denselben Stack:
+`e2e/lese-ui.spec.ts` (Phase 1e) covers the four reading flows (login gate →
+mock IdP login, page tree → page with ToC/image, ⌘K search, logout gate).
+`e2e/editor.spec.ts` (Phase 2c Task 7) covers the editor, serial flows against
+the same stack:
 
-1. **Bearbeiten-Zyklus** — Login → Seite → „Bearbeiten" → tippen →
-   Moduswechsel zu Markdown (flusht den Save) → Draft-API zeigt den
-   getippten Text UND `lock.mine === true` → zurück zu WYSIWYG → „Entwurf
-   verwerfen" → Leseansicht, Draft-API danach 404.
-2. **Slash-Menü + Wikilink-Autocomplete** — `[[`-Auswahl rendert `a.wiki-link`
-   und landet als `[[ziel|Alias]]` im gespeicherten Draft; `/`-Menü fügt eine
-   Tabelle ein; Enter in einer Zelle springt zur nächsten statt einen zweiten
-   Block im selben Feld zu erzeugen; das `/`-Menü erscheint NICHT innerhalb
-   einer Tabellenzelle (Regressionsschutz für ein Review-Finding aus Task 5).
-3. **Media-Upload** — der Toolbar-Button öffnet den ECHTEN Datei-Dialog
-   (`page.waitForEvent('filechooser')`, beweist das Trigger-Wiring), das Bild
-   lädt über `?ref=draft` und landet als `![](_media/…)` im Draft.
-4. **Moduswechsel-Schutz** — eine Seite mit rohem HTML-Block startet im
-   Markdown-Modus, der WYSIWYG-Tab ist inaktiv (mit Begründung), das
-   Befund-Panel zeigt den Befund.
-5. **Responsive** — die Edit-Route erzeugt bei 390×844 keinen horizontalen
-   Scroll (erste automatisierte Mockup-Treue-Assertion des Repos).
+1. **Edit cycle** — login → page → "Bearbeiten" (Edit) → type → switch mode to
+   Markdown (flushes the save) → the draft API shows the typed text AND
+   `lock.mine === true` → back to WYSIWYG → "Entwurf verwerfen" (Discard draft)
+   → reading view, draft API then 404.
+2. **Slash menu + wikilink autocomplete** — a `[[` selection renders
+   `a.wiki-link` and ends up as `[[ziel|Alias]]` in the saved draft; the `/`
+   menu inserts a table; Enter in a cell jumps to the next one instead of
+   creating a second block in the same field; the `/` menu does NOT appear
+   inside a table cell (regression protection for a review finding from
+   Task 5).
+3. **Media upload** — the toolbar button opens the REAL file dialog
+   (`page.waitForEvent('filechooser')`, proves the trigger wiring), the image
+   loads via `?ref=draft` and ends up as `![](_media/…)` in the draft.
+4. **Mode switch protection** — a page with a raw HTML block starts in Markdown
+   mode, the WYSIWYG tab is inactive (with a reason), the findings panel shows
+   the finding.
+5. **Responsive** — the edit route produces no horizontal scroll at 390×844 (the
+   first automated mockup-fidelity assertion in the repo).
 
-`e2e/setup/start-stack.ts` seedet dafür einen ZWEITEN Forgejo-Nutzer
-(Nicht-Admin, per Collaborator-API mit `write`-Recht auf das Wiki-Repo,
-Muster aus `apps/api/test/draft-lifecycle.test.ts`) und verknüpft dessen
-Token — NICHT das Admin-Token — mit dem E2E-Nutzer, damit Autosave-Commits
-eine echte, vom Repo-Owner unabhängige Autorschaft tragen.
+For this, `e2e/setup/start-stack.ts` seeds a SECOND Forgejo user (non-admin,
+with `write` permission on the wiki repo via the collaborator API, following the
+pattern from `apps/api/test/draft-lifecycle.test.ts`) and links that user's
+token — NOT the admin token — to the E2E user, so that autosave commits carry
+real authorship independent of the repo owner.
 
-`e2e/workflow.spec.ts` (Phase 2d Task 8) deckt den Workflow von Entwurf bis
-Freigabe ab — sechs serielle Flows gegen denselben Stack, auf eigenen,
-von `editor.spec.ts` unberührten Seiten (`workflow-*`, s. `start-stack.ts`s
-`seedRepo`), damit die Reihenfolge der Spec-Dateien keine Rolle spielt:
+`e2e/workflow.spec.ts` (Phase 2d Task 8) covers the workflow from draft to
+release — six serial flows against the same stack, on its own pages untouched by
+`editor.spec.ts` (`workflow-*`, see `seedRepo` in `start-stack.ts`), so that the
+order of the spec files does not matter:
 
-1. **Voller Freigabe-Zyklus** — Nutzer A tippt einen Marker in eine
-   bestehende Seite → „Review anfordern" → Review-Seite zeigt `.chip.rev`,
-   den Marker als `ins.add` im Diff, eine stimmige Rail-Summary → Nutzer B
-   (zweite, ECHTE Identität) „Freigeben & mergen" mit Kommentar →
-   Leseansicht zeigt den Marker, `.chip.rel`, `GET .../draft` → 404, der
-   Draft-Branch ist laut Forgejo-REST weg (Cleanup-Beweis auf zwei Ebenen).
-2. **Leseansichts-Hinweise** — nach erneutem Bearbeiten `.notice.draft` +
-   `.chip.work` für Autorin A, nach „Review anfordern" `.chip.rev` mit
-   Review-Link.
-3. **Konflikt-Flow** — ein direkter main-Commit (rohe Forgejo-REST-API,
-   Admin/Seed-Token aus dem Stack-State-File) ändert dieselbe Quellzeile wie
-   ein offener Draft anders → `.notice.conflict`, Merge-Button disabled →
-   „Entwurf aktualisieren" → „Meine Fassung behalten" → Notice verschwindet,
-   der eigene Text bleibt im Diff → Freigabe → Leseansicht enthält ihn.
-4. **Neue Seite** — „+ Neue Seite" im Baum → Editor öffnet mit `# <Titel>` →
-   Review → Freigeben (Nutzer B) → Seite erscheint im Seitenbaum UND in der
-   Leseansicht.
-5. **Responsive** — die Review-Route erzeugt bei 390×844 keinen
-   horizontalen Scroll.
-6. **Reset-Recovery** (aus dem Task-6-Review-Ledger nachgetragen, kein
-   Brief-Flow) — ein `page.route`-Netzwerk-Stub lässt
-   `POST .../draft/update` mit `502` + `preservedContent` fehlschlagen
-   (simuliert `DraftUpdateContentLostError`) → `ResetRecoveryDialog` zeigt
-   den geretteten Inhalt → „Inhalt in den Editor übernehmen" stellt ihn im
-   Editor wieder her.
+1. **Full release cycle** — user A types a marker into an existing page →
+   "Review anfordern" → the review page shows `.chip.review`, the marker as
+   `ins.add` in the diff, a consistent rail summary → user B (a second, REAL
+   identity) "Freigeben & mergen" with a comment → the reading view shows the
+   marker, `.chip.released`, `GET .../draft` → 404, the draft branch is gone
+   according to Forgejo REST (proof of cleanup on two levels).
+2. **Reading view notices** — after editing again, `.notice.draft` +
+   `.chip.working` for author A, after "Review anfordern" `.chip.review` with a review
+   link.
+3. **Conflict flow** — a direct main commit (raw Forgejo REST API, admin/seed
+   token from the stack state file) changes the same source line as an open
+   draft, in a different way → `.notice.conflict`, merge button disabled →
+   "Entwurf aktualisieren" → "Meine Fassung behalten" → the notice disappears,
+   one's own text remains in the diff → release → the reading view contains it.
+4. **New page** — "Neue Seite anlegen" in the tree → the editor opens with
+   `# <Titel>` → review → release (user B) → the page appears in the page tree
+   AND in the reading view.
+5. **Responsive** — the review route produces no horizontal scroll at 390×844.
+6. **Reset recovery** (added afterwards from the Task 6 review ledger, not a
+   brief flow) — a `page.route` network stub makes `POST .../draft/update` fail
+   with `502` + `preservedContent` (simulates
+   `DraftUpdateContentLostError`) → `ResetRecoveryDialog` shows the rescued
+   content → "Inhalt in den Editor übernehmen" restores it in the editor.
 
-**Zwei echte Identitäten:** der Mock-IdP kennt normalerweise nur EINE aktive
-Identität; `test/helpers/mock-idp.ts` trägt seit diesem Task einen
-Test-Kontroll-Endpunkt `POST /test/user`, den `workflow.spec.ts` (eigener
-Prozess, kann `start-stack.ts`s Mock-IdP-Instanz nicht direkt importieren)
-nutzt, um vor dem zweiten Login auf die Reviewer-Identität umzuschalten — je
-ein eigener Browser-Kontext (eigenes Session-Cookie) hält beide Identitäten
-danach unabhängig auseinander. Nutzer B ist ein ECHTER zweiter
-Forgejo-Collaborator mit Schreibrecht (`start-stack.ts`, analog zum
-Autor-Nutzer) — „Freigeben & mergen" ist damit kein Self-Review.
+**Two real identities:** the mock IdP normally knows only ONE active identity;
+since this task, `test/helpers/mock-idp.ts` has a test control endpoint
+`POST /test/user`, which `workflow.spec.ts` (its own process, cannot import the
+mock IdP instance of `start-stack.ts` directly) uses to switch to the reviewer
+identity before the second login — a separate browser context each (its own
+session cookie) then keeps the two identities independent of each other. User B
+is a REAL second Forgejo collaborator with write permission (`start-stack.ts`,
+analogous to the author user) — "Freigeben & mergen" is therefore not a
+self-review.
 
-`e2e/diagramme.spec.ts` (Phase 3e Task 6) deckt die Diagramm-Flows ab, gegen
-eine eigene Seed-Seite „Architektur" (`start-stack.ts`s `seedRepo`, ein
-bereits committetes `.drawio.svg` neben der Seite):
+`e2e/diagramme.spec.ts` (Phase 3e Task 6) covers the diagram flows, against its
+own seed page "Architektur" (Architecture) (`seedRepo` in `start-stack.ts`, an
+already committed `.drawio.svg` next to the page):
 
-1. **Leseansicht** — das Diagramm rendert als gewöhnliches `<img>`, außerhalb
-   des Editors gibt es weder `.diagram-node` noch `.diagram-edit`.
-2. **Editor + draw.io** — der Bearbeiten-Button einer bestehenden
-   Diagramm-NodeView ist im echten `contentEditable` anklickbar UND öffnet
-   den Dialog, OHNE dass der Klick stattdessen (nur) den ganzen Bild-Node per
-   `NodeSelection` selektiert (**Bugfix, per diesen Test gefunden**: die
-   NodeView ist ein atomarer ProseMirror-Leaf ohne `contentDOM` — ein Klick
-   auf den Button löste zusätzlich zum Öffnen auch eine `NodeSelection` aus,
-   sichtbar als `ProseMirror-selectednode`-Klasse; behoben über
-   `stopEvent: (event) => event.target === button` in `ui-extensions.ts`s
-   NodeView). Ein Protokoll-Stub (`page.route` auf die per
-   `NEXT_PUBLIC_DRAWIO_URL` konfigurierte Fake-Origin, s. u.) simuliert den
-   kompletten init→load→save→export-Zyklus des echten `jgraph/drawio`-
-   Containers — inklusive der Beobachtung, dass `save` KEIN `exit`-Feld trägt
-   (der Dialog schließt trotzdem, s. oben „Diagramme"). Forgejo-REST
-   bestätigt den neuen Inhalt auf dem Draft-Branch.
-3. **Excalidraw-Neuanlage** — `/`-Menü → „Excalidraw" → `window.prompt`
-   (`page.on('dialog')`) → die ECHTE `@excalidraw/excalidraw`-Komponente lädt,
-   ein Rechteck wird tatsächlich gezeichnet (Werkzeug-Klick + Maus-Drag über
-   der Canvas — Excalidraws Werkzeugauswahl ist technisch ein
-   `<input type="radio" data-testid="toolbar-rectangle">` in einem `<label>`,
-   kein `<button>`, und das sichtbare Icon überdeckt den Input selbst; der
-   Test klickt deshalb das `<label>`) → „Speichern und schließen" → Forgejo-
-   REST bestätigt nicht nur die Existenz der committeten Datei, sondern dass
-   sie `payload-type:application/vnd.excalidraw+json` ENTHÄLT (Beweis, dass
-   der Server-Sanitizer die Excalidraw-Metadaten erhalten hat) — und der
-   Bearbeiten-Button lädt dieselbe Datei danach wieder in einen Excalidraw-
-   Canvas, ohne Lade-Fehlerbanner.
-4. **ifAbsent-Schutz** — ein zweites „Excalidraw"-Slash-Item mit demselben
-   Namen auf derselben Seite löst den 409-Konfliktpfad aus: „Eine Datei mit
-   diesem Namen existiert bereits.", der Dialog bleibt offen.
+1. **Reading view** — the diagram renders as an ordinary `<img>`; outside the
+   editor there is neither `.diagram-node` nor `.diagram-edit`.
+2. **Editor + draw.io** — the edit button of an existing diagram NodeView is
+   clickable in the real `contentEditable` AND opens the dialog, WITHOUT the
+   click instead (only) selecting the whole image node via `NodeSelection`
+   (**bugfix, found by this test**: the NodeView is an atomic ProseMirror leaf
+   without `contentDOM` — a click on the button triggered a `NodeSelection` in
+   addition to opening, visible as the `ProseMirror-selectednode` class; fixed
+   via `stopEvent: (event) => event.target === button` in the NodeView in
+   `ui-extensions.ts`). A protocol stub (`page.route` on the fake origin
+   configured via `NEXT_PUBLIC_DRAWIO_URL`, see below) simulates the complete
+   init→load→save→export cycle of the real `jgraph/drawio` container —
+   including the observation that `save` carries NO `exit` field (the dialog
+   closes anyway, see "Diagrams" above). Forgejo REST confirms the new content
+   on the draft branch.
+3. **Creating a new Excalidraw** — `/` menu → "Excalidraw" → `window.prompt`
+   (`page.on('dialog')`) → the REAL `@excalidraw/excalidraw` component loads, a
+   rectangle is actually drawn (tool click + mouse drag over the canvas —
+   Excalidraw's tool selection is technically an
+   `<input type="radio" data-testid="toolbar-rectangle">` inside a `<label>`,
+   not a `<button>`, and the visible icon covers the input itself; the test
+   therefore clicks the `<label>`) → "Speichern und schließen" → Forgejo REST
+   confirms not only that the committed file exists but that it CONTAINS
+   `payload-type:application/vnd.excalidraw+json` (proof that the server
+   sanitizer preserved the Excalidraw metadata) — and the edit button then loads
+   the same file into an Excalidraw canvas again, without a load error banner.
+4. **ifAbsent protection** — a second "Excalidraw" slash item with the same name
+   on the same page triggers the 409 conflict path: "Eine Datei mit diesem Namen
+   existiert bereits.", the dialog stays open.
 
-`start-stack.ts` setzt für den `next dev`-Prozess zusätzlich
-`NEXT_PUBLIC_DRAWIO_URL=http://127.0.0.1:4599` (ein Port ohne echten Dienst —
-der Test fängt jede iframe-Anfrage dorthin per `page.route` ab). Wahl (Flow 3):
-ein ECHT gezeichnetes Rechteck statt einer leeren Szene — `exportEmbedScene`
-trägt die Sanitizer-Beweis-Kommentare zwar auch bei einer leeren Szene, aber
-nur eine echte Zeichen-Interaktion beweist, dass Toolbar/Canvas wirklich
-funktionieren.
+`start-stack.ts` additionally sets
+`NEXT_PUBLIC_DRAWIO_URL=http://127.0.0.1:4599` for the `next dev` process (a
+port with no real service — the test intercepts every iframe request to it via
+`page.route`). Choice (flow 3): a REALLY drawn rectangle instead of an empty
+scene — `exportEmbedScene` does carry the comments that prove the sanitizer's
+behavior even for an empty scene, but only a real drawing interaction proves
+that toolbar and canvas actually work.
 
-`e2e/resilienz.spec.ts` (Phase 4b Task 5) deckt das Störungs-Drehbuch aus
-`deploy/BETRIEB.md` als automatisiertes Verhalten ab, gegen drei eigene,
-von anderen Spec-Dateien unberührte Seiten (`resilienz-1/2/3`):
+`e2e/resilienz.spec.ts` (Phase 4b Task 5) covers the incident runbook from
+`deploy/BETRIEB.md` as automated behavior, against three pages of its own,
+untouched by other spec files (`resilienz-1/2/3`):
 
-1. **Offline-Puffer + Nachschub** — ein `page.route`-Stub lässt den
-   Autosave-PUT wie einen echten Verbindungsabbruch scheitern
-   (`route.abort('connectionrefused')`); die State-Machine durchläuft den
-   Backoff bis zum `offline`-Zustand (Statusband exakt „Änderungen lokal —
-   Server nicht erreichbar"), der Puffer trägt den getippten Marker unter
-   `f451.offline.<pageId>`. Route freigeben + ein zweiter ⌘S räumt den
-   Puffer wieder, der Server-Draft enthält den Marker.
-2. **Token-Widerruf, Inhalt überlebt** — Text ändern, OHNE vorher zu
-   speichern, dann `context.clearCookies()`; der nächste Save trifft auf
-   401 → Re-Login-Redirect MIT `?next=` zurück auf die Edit-Route, der
-   Puffer wurde davor geschrieben. Nach Re-Login zeigt der
-   Mount-Recovery-Dialog den geretteten Stand, „Übernehmen" stellt ihn im
-   Editor wieder her, ein regulärer Save danach persistiert ihn und räumt
-   den Puffer.
-3. **Recovery verwerfen** — ein per `page.evaluate` VOR der Navigation
-   präparierter Puffer-Eintrag (mit echtem `branch`/`baseSha` des aktuellen
-   Drafts) löst denselben Dialog aus; „Verwerfen" räumt ihn, der Editor
-   zeigt weiterhin den unveränderten Server-Stand.
+1. **Offline buffer + catch-up** — a `page.route` stub makes the autosave PUT
+   fail like a real connection abort (`route.abort('connectionrefused')`); the
+   state machine goes through the backoff up to the `offline` state (status bar
+   exactly "Änderungen lokal — Server nicht erreichbar"), the buffer holds the
+   typed marker under `f451.offline.<pageId>`. Releasing the route + a second ⌘S
+   clears the buffer again, and the server draft contains the marker.
+2. **Token revocation, content survives** — change the text WITHOUT saving
+   first, then `context.clearCookies()`; the next save hits a 401 → re-login
+   redirect WITH `?next=` back to the edit route, the buffer having been written
+   before that. After re-login, the mount recovery dialog shows the rescued
+   state, "Übernehmen" restores it in the editor, and a regular save afterwards
+   persists it and clears the buffer.
+3. **Discarding recovery** — a buffer entry prepared via `page.evaluate` BEFORE
+   navigation (with the real `branch`/`baseSha` of the current draft) triggers
+   the same dialog; "Verwerfen" clears it, and the editor still shows the
+   unchanged server state.
 
-Die Playwright-Suite umfasst damit 35 Tests über sechs Spec-Dateien
-(`komfort` 9, `lese-ui` 4, `editor` 6, `workflow` 7, `diagramme` 5,
-`resilienz` 4 — jede Spec-Datei zählt ihren eigenen `Login`-Test mit;
-`komfort` Flow 9 kam mit Phase 4a Task 4 dazu — Nonce-CSP trägt `frame-src`
-für draw.io/youtube-nocookie, keine Violations über die Flows 1–8 hinweg,
-s. „Security-Header" oben).
+The Playwright suite thus comprises 40 tests across seven spec files
+(`komfort` 9, `lese-ui` 5, `space-switcher` 4, `editor` 6, `workflow` 7, `diagramme` 5,
+`resilienz` 4 — each spec file counts its own `Login` test; `komfort` flow 9
+was added with Phase 4a Task 4 — the nonce CSP carries `frame-src` for
+draw.io/youtube-nocookie, no violations across flows 1–8, see "Security headers"
+above).
 
 ```
-export DOCKER_HOST='unix:///…/podman-machine-default-api.sock'   # bei Podman
-export TESTCONTAINERS_RYUK_DISABLED=true                          # bei Podman
+export DOCKER_HOST='unix:///…/podman-machine-default-api.sock'   # with Podman
+export TESTCONTAINERS_RYUK_DISABLED=true                          # with Podman
 pnpm --filter @f451/web test:e2e
 ```
 
-Details zum Stack-Aufbau (Testcontainer, Mock-IdP, `next dev`) s. Root-`README.md`
-Abschnitt „End-to-End-Test (Playwright)".
+In CI the suite runs on every pull request to `main`, and by hand
+(`workflow_dispatch` with `run_e2e`). Tests open pages with `openTab`
+(`e2e/setup/open-tab.ts`), which waits until the page reacts to input.
+
+`e2e/setup/start-stack.ts` starts and seeds the stack (test containers, mock
+IdP, `next dev`).

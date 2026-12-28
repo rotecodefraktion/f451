@@ -163,7 +163,7 @@ listed in [`CHANGELOG.md`](CHANGELOG.md).
 ## Operations
 
 Architecture, all environment variables, backup and restore, incident playbook
-and monitoring: [`deploy/BETRIEB.md`](deploy/BETRIEB.md) (German). In short: the
+and monitoring: [`deploy/BETRIEB.md`](deploy/BETRIEB.md). In short: the
 only thing you cannot lose is the Git repository — the database can always be
 rebuilt from it.
 
@@ -176,8 +176,8 @@ pnpm -w test               # all tests (need a container runtime)
 pnpm --filter @f451/web test -- lib/urls.test.ts   # a single test file
 ```
 
-f451 started as a German-language project. Most existing code comments, design
-documents and the operations guide are in German; new code, comments, commits
+f451 started as a German-language project. Most existing code comments and
+design documents are in German; new code, comments, commits
 and documentation are written in English, and existing German text is
 translated as it is touched. How f451 came about:
 [`docs/entwicklungschronik.md`](docs/entwicklungschronik.md).

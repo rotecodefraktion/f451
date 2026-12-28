@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { openTab } from './setup/open-tab'
 
 /**
  * Phase-3e-Abnahme (Task 6): die vier Diagramm-E2E-Flows aus dem Task-Brief
@@ -163,7 +164,7 @@ let page: Page
 test.beforeAll(async ({ browser }) => {
   state = readStackState()
   const context = await browser.newContext()
-  page = await context.newPage()
+  page = await openTab(context)
 })
 
 test.afterAll(async () => {

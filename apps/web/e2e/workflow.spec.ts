@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { openTab } from './setup/open-tab'
 
 /**
  * Phase-2d-Abnahme (Task 8): die fünf End-to-End-Workflow-Flows aus dem
@@ -25,14 +26,14 @@ import { test, expect, type APIRequestContext, type Page } from '@playwright/tes
  *
  *   1. Voller Freigabe-Zyklus: A bearbeitet `workflow-a`, tippt einen Marker
  *      in den bestehenden Absatz (→ EIN `changed`-Block, Wort-Diff) →
- *      „Review anfordern" → Review-Seite zeigt `.chip.rev`, der Marker steht
+ *      „Review anfordern" → Review-Seite zeigt `.chip.review`, der Marker steht
  *      als `ins.add` im Diff, die Rail-Summary stimmt (1 geändert) → B
  *      (zweiter Kontext) öffnet dieselbe Review-Seite, „Freigeben & mergen"
  *      mit Kommentar → Leseansicht zeigt den Marker, Chip „Released",
  *      `GET .../draft` → 404, der Draft-Branch ist laut Forgejo-REST weg.
  *   2. Leseansichts-Hinweise: A bearbeitet `workflow-a` (jetzt released)
- *      erneut → Leseansicht zeigt `.notice.draft` + `.chip.work`; nach
- *      „Review anfordern" `.chip.rev` mit einem auf die Review-Route
+ *      erneut → Leseansicht zeigt `.notice.draft` + `.chip.working`; nach
+ *      „Review anfordern" `.chip.review` mit einem auf die Review-Route
  *      zeigenden Link.
  *   3. Konflikt-Flow: A legt auf `workflow-conflict` einen Draft mit Text X
  *      an, EIN direkter main-Commit (rohe Forgejo-REST-API, Admin/Seed-Token
@@ -153,9 +154,9 @@ let pageB: Page
 test.beforeAll(async ({ browser }) => {
   state = readStackState()
   const contextA = await browser.newContext()
-  pageA = await contextA.newPage()
+  pageA = await openTab(contextA)
   const contextB = await browser.newContext()
-  pageB = await contextB.newPage()
+  pageB = await openTab(contextB)
 })
 
 test.afterAll(async () => {
@@ -189,23 +190,23 @@ test('Flow 1: Voller Freigabe-Zyklus — Review anfordern (A) → Freigeben & me
   await pageA.getByRole('button', { name: 'Review anfordern' }).click()
   await pageA.waitForURL(new RegExp(`/wiki/${SPACE}/workflow-a/review`))
 
-  await expect(pageA.locator('.chip.rev')).toContainText('In Review')
+  await expect(pageA.locator('.rtitle .chip.review')).toContainText('In Review')
   // Wort-Diff: der getippte Marker steht als `ins.add` in einem `changed`-Block.
   await expect(pageA.locator('.dchange.chg ins.add')).toContainText(MARKER)
-  await expect(pageA.locator('.rsum .s.add')).toHaveText('0')
-  await expect(pageA.locator('.rsum .s.chg')).toHaveText('1')
-  await expect(pageA.locator('.rsum .s.rm')).toHaveText('0')
+  await expect(pageA.locator('.rsum .chip.released')).toHaveText('0')
+  await expect(pageA.locator('.rsum .chip.review')).toHaveText('1')
+  await expect(pageA.locator('.rsum .chip.error')).toHaveText('0')
 
   // Nutzer B (zweite Identität, zweiter Browser-Kontext) öffnet dieselbe
   // Review-Seite frisch und gibt frei.
   await pageB.goto(`/wiki/${SPACE}/workflow-a/review`)
-  await expect(pageB.locator('.chip.rev')).toContainText('In Review')
+  await expect(pageB.locator('.rtitle .chip.review')).toContainText('In Review')
   await pageB.locator('.commentbox').fill('Sieht gut aus, danke!')
   await pageB.getByRole('button', { name: 'Freigeben & mergen' }).click()
   await pageB.waitForURL(new RegExp(`/wiki/${SPACE}/workflow-a$`))
 
   await expect(pageB.locator('.page-body')).toContainText(MARKER)
-  await expect(pageB.locator('.chip.rel')).toContainText('Released')
+  await expect(pageB.locator('.chip.released')).toContainText('Released')
 
   // Cleanup bewiesen: Draft-API 404 UND der Branch existiert laut Forgejo
   // nicht mehr (API-Assertion über request-Context, kein UI-Umweg).
@@ -214,7 +215,7 @@ test('Flow 1: Voller Freigabe-Zyklus — Review anfordern (A) → Freigeben & me
   expect(await forgejoBranchExists(pageA.request, state, 'draft/workflow-a')).toBe(false)
 })
 
-test('Flow 2: Leseansichts-Hinweise — .notice.draft/.chip.work, danach .chip.rev mit Review-Link', async () => {
+test('Flow 2: Leseansichts-Hinweise — .notice.draft/.chip.working, danach .chip.review mit Review-Link', async () => {
   const MARKER = 'E2E-WORKFLOW-FLOW2-7734'
 
   await pageA.goto(`/wiki/${SPACE}/workflow-a/edit`)
@@ -225,14 +226,14 @@ test('Flow 2: Leseansichts-Hinweise — .notice.draft/.chip.work, danach .chip.r
   await pageA.goto(`/wiki/${SPACE}/workflow-a`)
   await expect(pageA.locator('.notice.draft')).toBeVisible()
   await expect(pageA.locator('.notice.draft')).toContainText('noch nicht freigegeben')
-  await expect(pageA.locator('.chip.work')).toContainText('Entwurf')
+  await expect(pageA.locator('.chip.working')).toContainText('Entwurf')
 
   await pageA.goto(`/wiki/${SPACE}/workflow-a/edit`)
   await pageA.getByRole('button', { name: 'Review anfordern' }).click()
   await pageA.waitForURL(new RegExp(`/wiki/${SPACE}/workflow-a/review`))
 
   await pageA.goto(`/wiki/${SPACE}/workflow-a`)
-  await expect(pageA.locator('.chip.rev')).toContainText('In Review')
+  await expect(pageA.locator('.chip.review')).toContainText('In Review')
   await expect(pageA.locator('.notice.draft')).toContainText('im Review')
   await expect(pageA.locator('.notice.draft a')).toHaveAttribute('href', new RegExp(`/wiki/${SPACE}/workflow-a/review$`))
 })
@@ -338,10 +339,9 @@ test('Flow 4: Neue Seite — „+ Neue Seite" → Editor mit Titel-Heading → R
 
   await pageB.goto(`/wiki/${SPACE}/${encodedPageId}/review`)
   await pageB.getByRole('button', { name: 'Freigeben & mergen' }).click()
-  // Web-first auf ein leseansicht-eigenes Element warten (`.chip.rel` existiert
-  // NUR auf der Leseansicht, nie auf der Review-Seite) statt nur auf die URL —
-  // robuster gegen einen rein clientseitigen Soft-Navigation-Zwischenstand.
-  await expect(pageB.locator('.chip.rel')).toBeVisible({ timeout: 20_000 })
+  // Wait for the "Released" chip, which only the reading view has, instead of the URL
+  // alone — safer against an intermediate state of the client-side navigation.
+  await expect(pageB.locator('.chip.released', { hasText: 'Released' })).toBeVisible({ timeout: 20_000 })
 
   await expect(pageB.locator('nav.tree').getByRole('link', { name: TITLE })).toBeVisible()
   await expect(pageB.locator('.page-body')).toContainText(MARKER)
@@ -359,7 +359,7 @@ test('Flow 5: Responsive — Review-Route bei 390×844 ohne horizontalen Scroll'
 
   await pageA.setViewportSize({ width: 390, height: 844 })
   await pageA.reload()
-  await expect(pageA.locator('.chip.rev')).toBeVisible()
+  await expect(pageA.locator('.rtitle .chip.review')).toBeVisible()
 
   const scrollWidth = await pageA.evaluate(() => document.documentElement.scrollWidth)
   expect(scrollWidth).toBeLessThanOrEqual(390)
@@ -393,7 +393,7 @@ test('Flow 6: Reset-Recovery — Zurücksetzen schlägt fehl (502-Stub), Recover
     })
   })
 
-  await pageA.getByRole('button', { name: 'Verwerfen' }).click()
+  await pageA.getByRole('button', { name: 'Verwerfen', exact: true }).click()
   pageA.once('dialog', (dialog) => dialog.accept())
   await pageA.getByRole('menuitem', { name: 'Auf letzte Freigabe zurücksetzen' }).click()
 

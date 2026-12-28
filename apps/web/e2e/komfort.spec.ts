@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { openTab } from './setup/open-tab'
 
 /**
  * Phase-3a-Abnahme (Task 5): die Komfort-Flows gegen den echten Stack (API +
@@ -64,7 +65,7 @@ const cspViolations: string[] = []
 
 test.beforeAll(async ({ browser }) => {
   const context = await browser.newContext()
-  page = await context.newPage()
+  page = await openTab(context)
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return
     const text = msg.text()
@@ -209,10 +210,13 @@ test('Flow 7: Als Vorlage speichern — erscheint in der Vorlagen-Auswahl', asyn
   // Wir stehen im Editor der eben angelegten Seite (Flow 6). Der Dialog-
   // Trigger sitzt im „Verwerfen"-Dropdown der Statuszeile (status-bar.tsx) —
   // der Button-Text selbst ist exakt „Verwerfen" (Chevron-Icon ist aria-hidden).
-  await page.getByRole('button', { name: 'Verwerfen' }).click()
+  // `exact`: the tree has "rename"/"move" buttons whose labels contain a page title
+  // with that word (seed page "Resilienz Recovery Verwerfen").
+  await page.getByRole('button', { name: 'Verwerfen', exact: true }).click()
   await page.getByRole('menuitem', { name: /Als Vorlage speichern/ }).click()
-  await page.getByRole('textbox', { name: 'Name' }).fill('Sync-Gerüst')
-  await page.getByRole('button', { name: 'Speichern' }).click()
+  const templateDialog = page.getByRole('dialog', { name: 'Als Vorlage speichern' })
+  await templateDialog.getByRole('textbox', { name: 'Name' }).fill('Sync-Gerüst')
+  await templateDialog.getByRole('button', { name: 'Speichern' }).click()
   // Slug gegen die echte `pathSegmentFromTitle`/`slugify`-Formel bestimmt
   // (nicht geraten, s. `packages/markdown/src/slug.ts`): Umlaute bleiben 1:1
   // erhalten, also „sync-gerüst" statt einer „sync-geruest"-Transliteration.
