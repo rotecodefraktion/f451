@@ -37,7 +37,7 @@ export TESTCONTAINERS_RYUK_DISABLED=true                          # bei Podman
 pnpm --filter @f451/web test:e2e
 ```
 
-`e2e/setup/start-stack.ts` startet und seedet den Stack, `playwright.config.ts` fährt ein Chromium-Projekt gegen http://localhost:3000. Der Browser wird aus dem lokalen `ms-playwright`-Cache genutzt (nichts wird zusätzlich installiert). In CI läuft der E2E-Job nur bei `workflow_dispatch` mit Eingabe `run_e2e`. Details zum Editor-Stack (zweiter Forgejo-Nutzer mit echtem Collaborator-Schreibrecht statt Admin-Token, HTML-Seed-Seite): [apps/web/README.md](../apps/web/README.md) Abschnitt „End-to-End-Tests".
+`e2e/setup/start-stack.ts` startet und seedet den Stack, `playwright.config.ts` fährt ein Chromium-Projekt gegen http://localhost:3000. Der Browser wird aus dem lokalen `ms-playwright`-Cache genutzt (nichts wird zusätzlich installiert). In CI the E2E job runs on every pull request to `main` and by hand (`workflow_dispatch` with `run_e2e`). Details zum Editor-Stack (zweiter Forgejo-Nutzer mit echtem Collaborator-Schreibrecht statt Admin-Token, HTML-Seed-Seite): [apps/web/README.md](../apps/web/README.md) Abschnitt „End-to-End-Tests".
 
 ## Editor-Kern (Phase 2b, abgeschlossen)
 
