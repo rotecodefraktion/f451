@@ -339,8 +339,8 @@ importers:
         specifier: ^3.30.5
         version: 3.35.3
       prosemirror-model:
-        specifier: ^1.25.9
-        version: 1.25.10
+        specifier: ^1.26.0
+        version: 1.26.0
     devDependencies:
       '@types/node':
         specifier: ^22.10.0
@@ -3893,9 +3893,6 @@ packages:
 
   prosemirror-keymap@1.2.3:
     resolution: {integrity: sha512-4HucRlpiLd1IPQQXNqeo81BGtkY8Ai5smHhKW9jjPKRc2wQIxksg7Hl1tTI2IfT2B/LgX6bfYvXxEpJl7aKYKw==}
-
-  prosemirror-model@1.25.10:
-    resolution: {integrity: sha512-9n6rH4DbJU1eH4SxLt6Y0HhJIo6cZsb7DJ/30uob1hOKPeO6TAaMWI2tc7kwR92BjfPOU2fFHWbZLovLi3XQfA==}
 
   prosemirror-model@1.26.0:
     resolution: {integrity: sha512-nCbqZZj862Szny6XpxDHRObBxENtGAX598t0bOecSJA0HznoeQ3fDRJAWZ2HYzdydexnnYgJBVBk9h9qLPCz1Q==}
@@ -8098,10 +8095,6 @@ snapshots:
     dependencies:
       prosemirror-state: 1.4.4
       w3c-keyname: 2.2.8
-
-  prosemirror-model@1.25.10:
-    dependencies:
-      orderedmap: 2.1.1
 
   prosemirror-model@1.26.0:
     dependencies:

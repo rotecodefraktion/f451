@@ -27,7 +27,7 @@
     "@tiptap/extension-blockquote": "^3.30.5",
     "@tiptap/extension-horizontal-rule": "^3.30.5",
     "@tiptap/extension-hard-break": "^3.30.5",
-    "prosemirror-model": "^1.25.9"
+    "prosemirror-model": "^1.26.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
