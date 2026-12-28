@@ -8,6 +8,32 @@ with a new major version.
 
 ## [Unreleased]
 
+## [1.3.2] — 2026-12-28
+
+Security patch, no new features. Updating is recommended for every
+installation. No breaking changes to the HTTP API, the MCP tools, the page
+format or the configuration, and no database migration when coming from
+1.3.0 or later.
+
+**Operators:** the `mcp` service now reads `F451_TRUST_PROXY`. The Compose files
+pass it on; with your own deployment files, set it for `mcp` as for `api`.
+Otherwise all agents share one request counter.
+
+### Security
+- Prepared input could block the API for many seconds: page titles, template
+  and file names, page ids, link targets and theme stylesheets with very long
+  runs of one character. All of it needed write access to a space. These texts
+  are now processed in linear time.
+- The MCP service limits requests per client IP, also without a valid token
+  (300 per minute, new optional setting `F451_RATE_LIMIT_MCP_MAX`; 429 with
+  `Retry-After`).
+- New page ids use an unbiased random choice. Existing ids stay.
+
+### Fixed
+- The change list of a review showed `&` and `<` as `&#x26;` and `&#x3C;`.
+- `F451_RATE_LIMIT_API_TOKEN_MAX` from `.env` did not reach the API in the
+  Compose stack.
+
 ## [1.3.1] — 2026-12-28
 
 Security patch: dependency updates only, no new features. Updating is
@@ -100,6 +126,32 @@ configuration beyond the new optional `F451_IMPORT_BOOKSTACK_URLS`.
 - Import jobs revoke their token when the API shuts down mid-run (#144); the
   import panel survives malformed job responses, and the editor retries a
   failed Mermaid load (#148).
+
+## [1.2.16] — 2026-12-28
+
+Security patch, no new features. Updating is recommended for every
+installation. No breaking changes to the HTTP API, the MCP tools, the page
+format or the configuration, and no database migration when coming from
+1.2.14 or later.
+
+**Operators:** the `mcp` service now reads `F451_TRUST_PROXY`. The Compose files
+pass it on; with your own deployment files, set it for `mcp` as for `api`.
+Otherwise all agents share one request counter.
+
+### Security
+- Prepared input could block the API for many seconds: page titles, template
+  and file names, page ids, link targets and theme stylesheets with very long
+  runs of one character. All of it needed write access to a space. These texts
+  are now processed in linear time.
+- The MCP service limits requests per client IP, also without a valid token
+  (300 per minute, new optional setting `F451_RATE_LIMIT_MCP_MAX`; 429 with
+  `Retry-After`).
+- New page ids use an unbiased random choice. Existing ids stay.
+
+### Fixed
+- The change list of a review showed `&` and `<` as `&#x26;` and `&#x3C;`.
+- `F451_RATE_LIMIT_API_TOKEN_MAX` from `.env` did not reach the API in the
+  Compose stack.
 
 ## [1.2.15] — 2026-12-28
 
