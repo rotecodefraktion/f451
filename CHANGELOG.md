@@ -8,6 +8,44 @@ with a new major version.
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-28
+
+A new graph view, a tag overview, a command palette, bookmarks and recently
+opened pages. Contains the security fixes of 1.4.1. No breaking changes to the
+HTTP API, the MCP tools, the page format or the configuration.
+
+**Operators, after upgrading:**
+1. Run the database migration: `node dist/db/migrate-cli.js` in the API
+   container (see [deploy/BETRIEB.md](deploy/BETRIEB.md)). Without it, bookmarks
+   and the history fail.
+2. If you use your own deployment files, set `F451_TRUST_PROXY` for the `mcp`
+   service as well (see 1.4.1).
+
+### Added
+- Tag overview (#102): **Tags** in the sidebar lists all tags of a space with
+  the number of pages, nested tags (`sap/hana`) as a tree. A tag leads to its
+  pages, and the tags in the info panel are links now. New routes
+  `GET /api/spaces/:space/tags` and `GET /api/spaces/:space/tags/pages?tag=`.
+- Command palette (#105): the search dialog (⌘K) also finds commands, such as
+  "New page", "Open reviews", "Toggle light/dark" and switching the space. `>`
+  at the start searches commands only. `GET /api/spaces?canWrite=true` adds
+  `canWrite` to each space.
+- Bookmarks and recently opened pages (#106): **Bookmark** on a page puts it
+  into a group at the top of the sidebar, across all spaces. The search dialog
+  shows the recently opened pages while its field is empty; the history can be
+  cleared there. New routes `/api/me/bookmarks` and `/api/me/recent` (browser
+  session only, API tokens get a 403). Migration `0016`. Both live only in
+  Postgres, see [deploy/BETRIEB.md](deploy/BETRIEB.md).
+
+### Changed
+- Graph view redesigned (#98): nodes are coloured by folder, tag or status and
+  keep their shape for the status; pointing at a page lights up its neighbours,
+  titles appear while zooming in, and a selected page can be shown with its
+  neighbourhood only. Edge types, folders and unconnected pages can be hidden.
+  The graph in the info panel looks the same, shows one or two steps and opens
+  the large one at that page. Both graph endpoints return `folders`
+  additionally. New theme tokens `--graph-1` to `--graph-6`.
+
 ## [1.4.1] — 2026-12-28
 
 Security patch, no new features. Updating is recommended for every

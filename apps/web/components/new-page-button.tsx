@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
+import { OPEN_NEW_PAGE_EVENT } from '../lib/commands'
 import { ClientApiError, createPage, listTemplates, type TemplateSummary } from '../lib/editor/client-api'
 import { apiErrorText } from '../lib/i18n/api-error-text.js'
 import { useT } from '../lib/i18n/provider.js'
@@ -107,6 +109,22 @@ export function NewPageButton({ space }: NewPageButtonProps) {
   const router = useRouter()
   const currentPageId = currentPageIdFromPathname(pathname, space)
 
+  // The dialog is a portal into <body>: the command in the search dialog opens
+  // it while the page tree is closed, and inside the hidden tree it would not
+  // show even in the top layer. There is no <body> to render into on the
+  // server, hence only after mounting.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+
+  // Second way in besides the button: the "new page" command (#105).
+  useEffect(() => {
+    function onOpenRequest() {
+      setOpen(true)
+    }
+    document.addEventListener(OPEN_NEW_PAGE_EVENT, onOpenRequest)
+    return () => document.removeEventListener(OPEN_NEW_PAGE_EVENT, onOpenRequest)
+  }, [])
+
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
@@ -156,7 +174,7 @@ export function NewPageButton({ space }: NewPageButtonProps) {
     }
     dialog.addEventListener('close', onClose)
     return () => dialog.removeEventListener('close', onClose)
-  }, [])
+  }, [mounted])
 
   function onBackdropClick(event: React.MouseEvent<HTMLDialogElement>) {
     if (event.target === dialogRef.current) {
@@ -195,19 +213,9 @@ export function NewPageButton({ space }: NewPageButtonProps) {
     }
   }
 
-  return (
-    <>
-      <button
-        type="button"
-        className="btn quiet icon newpage-trigger"
-        title={t('actions.newPage.triggerLabel')}
-        aria-label={t('actions.newPage.triggerLabel')}
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        {PLUS_ICON}
-      </button>
-
+  const dialogPortal =
+    mounted &&
+    createPortal(
       <dialog
         ref={dialogRef}
         className="newpage-dialog"
@@ -332,7 +340,23 @@ export function NewPageButton({ space }: NewPageButtonProps) {
             </button>
           </div>
         </form>
-      </dialog>
+      </dialog>,
+      document.body,
+    )
+
+  return (
+    <>
+      <button
+        type="button"
+        className="btn quiet icon newpage-trigger"
+        title={t('actions.newPage.triggerLabel')}
+        aria-label={t('actions.newPage.triggerLabel')}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        {PLUS_ICON}
+      </button>
+      {dialogPortal}
     </>
   )
 }

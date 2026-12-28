@@ -26,6 +26,34 @@ export interface GraphData {
   edges: GraphEdge[]
 }
 
+/** A folder group of a space: `key` is the first path segment. */
+export interface GraphFolder {
+  key: string
+  title: string
+  count: number
+}
+
+/**
+ * Folder groups of a set of pages. Every page is its own folder
+ * (`settings/appearance/index.md`), so only a first path segment shared by at
+ * least two pages is a group. The title comes from the page `<key>/index.md`,
+ * else it is the key. Pass only pages the caller may see: a hidden page must
+ * show up neither in a title nor in a count.
+ */
+export function folderGroups(nodes: readonly Pick<GraphNode, 'path' | 'title'>[]): GraphFolder[] {
+  const groups = new Map<string, GraphFolder>()
+  for (const { path, title } of nodes) {
+    const slash = path.indexOf('/')
+    if (slash < 1) continue
+    const key = path.slice(0, slash)
+    const group = groups.get(key) ?? { key, title: key, count: 0 }
+    group.count++
+    if (path === `${key}/index.md`) group.title = title
+    groups.set(key, group)
+  }
+  return [...groups.values()].filter((g) => g.count >= 2).sort((a, b) => a.key.localeCompare(b.key))
+}
+
 /**
  * Baut den Graphen eines Space vollständig aus dem Index (Spec §5): Knoten =
  * alle `ref='main'`-Seiten des Space; Kanten = materialisierte `edges`-Zeilen

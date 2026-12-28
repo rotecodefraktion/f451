@@ -45,6 +45,12 @@ row. If the page's body begins with a `# heading`, that heading becomes the
 title and leaves the body; otherwise the title from the frontmatter is
 used.
 
+## Bookmarks
+
+**Bookmark** next to **Edit** marks a page (on a phone only the star is
+shown). Your bookmarks from all spaces are listed at the top of the page tree;
+press the button again to remove one. Only you can see them.
+
 ## Pane toggles and status bar
 
 With **pane controls: top bar**, the buttons that open and close the page
@@ -66,7 +72,7 @@ The right panel (press **]** to toggle it) carries everything about the
 - **Metadata** — the space's custom fields, if it has a metadata schema (see [[templates-and-metadata]])
 - **Status** — Draft, In review, Released, or Archived
 - **Space** and **Updated**
-- **Related pages** — pages connected to this one by hierarchy, links, or relations
+- **Related pages** — pages connected to this one by hierarchy, links, or relations, as a small graph (see [[search-and-graph]])
 
 ## Page status
 

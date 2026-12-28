@@ -8,6 +8,7 @@ import { pages } from '../db/schema.js'
 import {
   applyWorkflowStatus,
   buildSpaceGraph,
+  folderGroups,
   GRAPH_EDGE_TYPES,
   neighborhood,
   type GraphData,
@@ -66,8 +67,18 @@ const graphResponseSchema = {
         required: ['from', 'to', 'type', 'label'],
       },
     },
+    // Folder groups of the whole space, in both routes: the colours of the
+    // page graph must match those of the space graph.
+    folders: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { key: { type: 'string' }, title: { type: 'string' }, count: { type: 'integer' } },
+        required: ['key', 'title', 'count'],
+      },
+    },
   },
-  required: ['nodes', 'edges'],
+  required: ['nodes', 'edges', 'folders'],
 } as const
 
 const DEFAULT_TYPES: readonly GraphEdgeType[] = ['hierarchy', 'link', 'relation']
@@ -216,7 +227,9 @@ export function registerGraphRoutes(app: FastifyInstance, deps: GraphDeps): void
         // Security finding F-05: same rule as search and the page graph, plus
         // the token limit — hidden pages lose their node and every edge.
         const hidden = await hiddenPageIds(deps, space, req, req.log)
-        return maybeEnrich(deps, space, req.user?.id, withoutNodes(spaceGraph, hidden), req.log)
+        const visible = withoutNodes(spaceGraph, hidden)
+        const graph = await maybeEnrich(deps, space, req.user?.id, visible, req.log)
+        return { ...graph, folders: folderGroups(visible.nodes) }
       },
     )
 
@@ -279,9 +292,19 @@ export function registerGraphRoutes(app: FastifyInstance, deps: GraphDeps): void
         // this route), and an API token does not see neighbours above its
         // limit either (the gate only checks the centre page). The page
         // itself (`id`) keeps its own graph.
-        const hidden = await hiddenPageIds(deps, space, req, req.log, id)
-        const graph = neighborhood(withoutNodes(spaceGraph, hidden), id, depth)
-        return maybeEnrich(deps, space, req.user?.id, graph, req.log)
+        const hidden = await hiddenPageIds(deps, space, req, req.log)
+        // Folders are counted without the exception for the centre page: same
+        // groups as in the space graph, whichever page is asked for.
+        const folders = folderGroups(withoutNodes(spaceGraph, hidden).nodes)
+        hidden.delete(id)
+        const graph = await maybeEnrich(
+          deps,
+          space,
+          req.user?.id,
+          neighborhood(withoutNodes(spaceGraph, hidden), id, depth),
+          req.log,
+        )
+        return { ...graph, folders }
       },
     )
   })

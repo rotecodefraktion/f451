@@ -10,7 +10,7 @@
  * `search.keys` ist übersetzt, weil die Modifikatortaste ausgeschrieben
  * verschieden heißt („Strg" gegen „Ctrl"). Beide Belegungen stehen
  * nebeneinander statt plattformabhängig gewählt zu werden: eine
- * Betriebssystem-Erkennung wäre für sechs Zeilen Übersicht mehr Apparat als
+ * Betriebssystem-Erkennung wäre für wenige Zeilen Übersicht mehr Apparat als
  * Nutzen, und der Topbar-Trigger zeigt ohnehin fest `⌘K`.
  */
 export const shortcuts = {
@@ -28,7 +28,8 @@ export const shortcuts = {
   },
   search: {
     keys: '⌘K / Strg+K',
-    open: 'Suche öffnen',
+    open: 'Suche und Befehle öffnen',
+    commandsOnly: 'Am Anfang der Eingabe: nur Befehle zeigen',
   },
   help: {
     overview: 'Diese Übersicht',

@@ -12,14 +12,12 @@ import { test, expect, type Page } from '@playwright/test'
  *   3. Verweis-Report: die Seed-Seite „Report-Fixture" verweist auf eine
  *      fehlende Seite — der Report listet den kaputten Verweis, der
  *      Seitentitel verlinkt zurück zur betroffenen Seite.
- *   4. Graph-Ansicht (Phase 3b Task 7): Knoten/Kanten rendern, der
- *      Kantentyp-Toggle „Hierarchie" blendet die Hierarchie-Kanten per CSS
- *      aus, ein Knoten-Klick öffnet das Detail-Popover — inklusive
- *      Regression für den Escape-Dialog-Fix (Task 5: Escape für den
- *      offenen ⌘K-Dialog darf das Popover nicht mitschließen) — und
- *      „Öffnen" navigiert zur Leseansicht.
- *   5. Mini-Graph „Verknüpfte Seiten" in der Rail der Leseansicht (Task 6):
- *      sichtbar, und ein Nachbar-Link im SVG navigiert zur Nachbar-Seite.
+ *   4. Graph view (#98): nodes and edges are drawn, the switch „Hierarchie"
+ *      removes the hierarchy edges, a click on a node opens the detail card
+ *      (an Escape for the open ⌘K dialog must not close it), and „Seite
+ *      öffnen" leads to the reading view.
+ *   5. Mini graph „Verknüpfte Seiten" in the rail of the reading view:
+ *      visible, and a neighbour in it leads to that page.
  *   6. Neue Seite aus Vorlage (Phase 3c Task 7): die Seed-Vorlage
  *      „Meeting-Notiz" füllt {{titel}}/{{autor}}/{{datum}} im neu angelegten
  *      Entwurf, keine rohen Platzhalter bleiben stehen.
@@ -86,11 +84,11 @@ test('Flow 1: Login-Gate → Mock-IdP-Login → Wiki', async () => {
 
   // Login anstoßen — der Mock-IdP redirectet ohne Interaktion durch bis zurück
   // ins Wiki. Auf das Ende der Redirect-Kette warten.
-  await page.getByRole('link', { name: /Mit Microsoft Entra anmelden/i }).click()
+  await page.locator('a[href^="/auth/login"]').click()
   await page.waitForURL(new RegExp(`/wiki/${SPACE}`))
 
   // Eingeloggt: Avatar-Button in der Topbar ist da, die Startseite ist gerendert.
-  await expect(page.locator('button.avatar')).toBeVisible()
+  await expect(page.locator('button.avatar:visible')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Handbuch', level: 1 })).toBeVisible()
 })
 
@@ -125,55 +123,47 @@ test('Flow 3: Verweis-Report — kaputter Verweis gelistet, Link führt zur Seit
   await expect(page.getByRole('heading', { name: 'Report-Fixture', level: 1 })).toBeVisible()
 })
 
-test('Flow 4: Graph-Ansicht — Knoten, Kantentyp-Toggle, Popover-Navigation', async () => {
+test('Flow 4: Graph view — nodes, edge type switch, detail card', async () => {
   await page.goto(`/wiki/${SPACE}`)
   await page.locator('nav.tree').getByRole('link', { name: 'Graph-Ansicht' }).click()
   await page.waitForURL(new RegExp(`/wiki/${SPACE}/graph$`))
 
-  // Der Graph rendert Knoten (Seed hat >5 Seiten) und Kanten.
-  const svg = page.locator('svg.graph')
+  // The canvas is drawn in the browser once it has a size, so wait for it.
+  // Counts instead of visibility: a horizontal line has no height.
+  const svg = page.locator('svg.graph-canvas')
+  const hierarchy = svg.locator('path.graph-edge.is-hierarchy')
   await expect(svg).toBeVisible()
-  expect(await svg.locator('g.node').count()).toBeGreaterThan(3)
-  expect(await svg.locator('.edges.e-hier line').count()).toBeGreaterThan(0)
+  await expect(hierarchy).not.toHaveCount(0)
+  expect(await svg.locator('.graph-node').count()).toBeGreaterThan(3)
 
-  // Kantentyp-Toggle „Hierarchie" blendet die Gruppe aus (CSS hide-hier).
-  await page.getByRole('button', { name: 'Hierarchie' }).click()
-  await expect(svg).toHaveClass(/hide-hier/)
-  await page.getByRole('button', { name: 'Hierarchie' }).click()
-  await expect(svg).not.toHaveClass(/hide-hier/)
+  // The edge type switch takes the edges out of the drawing.
+  await page.getByRole('checkbox', { name: 'Hierarchie' }).uncheck()
+  await expect(hierarchy).toHaveCount(0)
+  await page.getByRole('checkbox', { name: 'Hierarchie' }).check()
+  await expect(hierarchy).not.toHaveCount(0)
 
-  // Knoten-Klick öffnet das Detail-Popover.
-  const deploymentNode = svg.locator('g.node', { has: page.locator('text.lbl', { hasText: 'Deployment' }) }).first()
+  // A click on a node opens the detail card. The name of a node starts with
+  // the page title, status and connections follow.
+  const deploymentNode = svg.getByRole('button', { name: /^Deployment,/ })
   await deploymentNode.click()
-  const pop = page.locator('.pop')
-  await expect(pop).toBeVisible()
-  // `.t` enthält neben dem Titel auch den <small>-Untertitel („Space … ·
-  // Seite", Mockup-Struktur) — Titel (am Textanfang) und Untertitel deshalb
-  // getrennt prüfen statt toHaveText auf den Gesamttext.
-  await expect(pop.locator('.t')).toHaveText(/^Deployment/)
-  await expect(pop.locator('.t small')).toHaveText('Space Handbuch · Seite')
-  // innerText spiegelt gerendertes text-transform wider — Regression für die
-  // CSS-Kollision mit dem Editor-Popover (globals.css `.pop .ph` uppercased
-  // sonst den Titel zu „DEPLOYMENT", Fix: Kollisions-Reset in graph.css).
-  expect(await pop.locator('.t').innerText()).toMatch(/^Deployment\b/)
+  const card = page.locator('.graph-card')
+  await expect(card.getByRole('heading', { name: 'Deployment' })).toBeVisible()
+  await expect(card).toContainText('Handbuch / Betrieb')
 
-  // Regression für den Escape-Dialog-Fix (Task 5, graph-view.tsx): Escape,
-  // das dem offenen ⌘K-Suchdialog gilt, darf das Graph-Popover NICHT
-  // mitschließen — nur ein zweites, eigenständiges Escape (ohne offenen
-  // Dialog) schließt es.
+  // An Escape meant for the open ⌘K dialog must not close the card, only a
+  // second one does.
   await page.keyboard.press('ControlOrMeta+k')
   const searchInput = page.getByRole('combobox', { name: 'Suchbegriff' })
   await expect(searchInput).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(searchInput).not.toBeVisible()
-  await expect(pop).toBeVisible()
+  await expect(card).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(pop).not.toBeVisible()
+  await expect(card).not.toBeVisible()
 
-  // Knoten erneut auswählen — „Öffnen" navigiert zur Leseansicht.
+  // Select the node again and open its page.
   await deploymentNode.click()
-  await expect(pop).toBeVisible()
-  await pop.getByRole('link', { name: 'Öffnen' }).click()
+  await card.getByRole('link', { name: 'Seite öffnen' }).click()
   await page.waitForURL(new RegExp(`/wiki/${SPACE}/deployment$`))
   await expect(page.getByRole('heading', { name: 'Deployment', level: 1 })).toBeVisible()
 })
@@ -186,12 +176,9 @@ test('Flow 5: Mini-Graph in der Rail der Leseansicht', async () => {
   const miniGraph = rail.locator('svg[aria-label="Mini-Graph verknüpfter Seiten"]')
   await expect(miniGraph).toBeVisible()
 
-  // Nachbar-Link im Mini-Graph-SVG anklicken — „Betrieb" ist über die
-  // Hierarchie-Kante (Eltern von Deployment) UND einen Wikilink verbunden,
-  // also sicher in der Tiefe-1-Nachbarschaft enthalten (start-stack.ts:
-  // Seed `betrieb/deployment`). Das SVG-Link-Klickverhalten war bisher nur
-  // SSR-verifiziert (Task 6).
-  await miniGraph.getByRole('link', { name: 'Betrieb' }).click()
+  // "Betrieb" is the parent of "Deployment" and linked from it, so it is a
+  // neighbour at depth 1 (seed `betrieb/deployment` in start-stack.ts).
+  await miniGraph.getByRole('link', { name: 'Betrieb', exact: true }).click()
   await page.waitForURL(new RegExp(`/wiki/${SPACE}/betrieb$`))
   await expect(page.getByRole('heading', { name: 'Betrieb', level: 1 })).toBeVisible()
 })

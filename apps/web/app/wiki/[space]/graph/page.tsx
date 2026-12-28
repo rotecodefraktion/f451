@@ -4,35 +4,41 @@ import { AccountMenu } from '../../../../components/account-menu'
 import { GraphPhoneList } from '../../../../components/graph/graph-phone-list'
 import { GraphView } from '../../../../components/graph/graph-view'
 import { ApiError, apiFetch } from '../../../../lib/api'
-import type { GraphData } from '../../../../lib/graph/types'
+import type { GraphResponse } from '../../../../lib/graph/types'
 import { getMe } from '../../../../lib/session'
 import { apiSpaceGraphPath, decodeRouteParam, wikiGraphHref } from '../../../../lib/urls'
 import { Shell } from '../../../shell'
 
-interface SpaceSummary { id: string; name: string; defaultLang: string }
+interface SpaceSummary { id: string; name: string; defaultLang: string; canWrite?: boolean }
 
-interface GraphPageProps { params: Promise<{ space: string }> }
+interface GraphPageProps {
+  params: Promise<{ space: string }>
+  searchParams: Promise<{ page?: string | string[] }>
+}
 
 /**
- * Graph-Ansicht eines Space (Phase 3b, Mockup docs/design/mockups/graph.html).
- * Server Component: lädt Graph + Space-Liste, das Rendering/die Interaktion
- * übernimmt die Client-Komponente (Task 4/5). Vollbild-Layout über
- * `<Shell variant="graph">` — bewusst ohne Seitenbaum (abgenommenes Mockup).
+ * Graph view of a space. Server Component: loads the graph and the space list;
+ * drawing and interaction are the client component's. Full-size layout through
+ * `<Shell variant="graph">`, without the page tree. `?page=<id>` opens the
+ * graph on that page and its neighbourhood.
  */
-export default async function GraphPage({ params }: GraphPageProps) {
+export default async function GraphPage({ params, searchParams }: GraphPageProps) {
   const { space: rawSpaceId } = await params
   const spaceId = decodeRouteParam(rawSpaceId)
+  // Unlike `params`, Next.js delivers `searchParams` already decoded.
+  const { page: rawPage } = await searchParams
+  const pageId = (Array.isArray(rawPage) ? rawPage[0] : rawPage) || null
   const cookieHeader = (await cookies()).toString() || undefined
 
   const me = await getMe(cookieHeader)
-  if (!me) redirect(`/?next=${encodeURIComponent(wikiGraphHref(spaceId))}`)
+  if (!me) redirect(`/?next=${encodeURIComponent(wikiGraphHref(spaceId, pageId ?? undefined))}`)
 
-  let graph: GraphData
+  let graph: GraphResponse
   let spaces: SpaceSummary[]
   try {
     ;[graph, spaces] = await Promise.all([
-      apiFetch<GraphData>(apiSpaceGraphPath(spaceId), { cookie: cookieHeader }),
-      apiFetch<SpaceSummary[]>('/api/spaces', { cookie: cookieHeader }),
+      apiFetch<GraphResponse>(apiSpaceGraphPath(spaceId), { cookie: cookieHeader }),
+      apiFetch<SpaceSummary[]>('/api/spaces?canWrite=true', { cookie: cookieHeader }),
     ])
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound()
@@ -47,13 +53,16 @@ export default async function GraphPage({ params }: GraphPageProps) {
       space={space.name}
       spaces={spaces}
       currentSpaceId={spaceId}
+      spaceTools={{ canWrite: space.canWrite }}
       avatar={<AccountMenu displayName={me.displayName} />}
     >
       <GraphView
+        // A link to another page of the same graph starts the view afresh.
+        key={`${spaceId} ${pageId ?? ''}`}
         graph={graph}
         space={spaceId}
         spaceName={space.name}
-        spaces={spaces.map((s) => ({ id: s.id, name: s.name }))}
+        initialPageId={pageId}
       />
       {/* Phone stand-in for the canvas (f451#1); CSS shows one of the two. */}
       <GraphPhoneList graph={graph} space={spaceId} />

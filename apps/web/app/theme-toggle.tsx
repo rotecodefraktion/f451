@@ -1,38 +1,17 @@
 'use client'
 
 import { useT } from '../lib/i18n/provider.js'
+import { toggleTheme } from '../lib/theme-toggle'
 
-/**
- * Hell/Dunkel-Umschalter. Setzt `data-theme` am <html>-Element und merkt sich die
- * Wahl in localStorage. Das Flash-freie Setzen beim ersten Paint übernimmt das
- * Inline-Script im <head> (siehe layout.tsx); dieser Toggle ändert es zur Laufzeit.
- */
+/** Light/dark button; the switching itself lives in `lib/theme-toggle.ts`. */
 export function ThemeToggle() {
   const { t } = useT()
-  function toggle() {
-    const el = document.documentElement
-    const current = el.getAttribute('data-theme')
-    const next =
-      current === 'dark'
-        ? 'light'
-        : current === 'light'
-          ? 'dark'
-          : window.matchMedia('(prefers-color-scheme: dark)').matches
-            ? 'light'
-            : 'dark'
-    el.setAttribute('data-theme', next)
-    try {
-      localStorage.setItem('theme', next)
-    } catch {
-      /* localStorage kann blockiert sein — Umschalten funktioniert trotzdem für die Sitzung */
-    }
-  }
 
   return (
     <button
       type="button"
       className="btn quiet icon"
-      onClick={toggle}
+      onClick={toggleTheme}
       title={t('shell.themeToggle.title')}
       aria-label={t('shell.themeToggle.ariaLabel')}
     >

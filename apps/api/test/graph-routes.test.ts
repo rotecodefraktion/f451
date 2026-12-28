@@ -11,6 +11,7 @@ import { seedFixtureSpace } from './helpers/seed-space.js'
 interface GraphResponse {
   nodes: Array<{ id: string; title: string; path: string; status: string; tags: string[]; updatedAt: string }>
   edges: Array<{ from: string; to: string; type: string; label: string }>
+  folders: Array<{ key: string; title: string; count: number }>
 }
 
 describe.sequential('Graph-API', () => {
@@ -102,6 +103,15 @@ describe.sequential('Graph-API', () => {
       expect(ids).toContain('deployment')
       expect(ids).toEqual(expect.arrayContaining(['home', 'betrieb', 'monitoring']))
       expect(g.edges.every((e) => ids.includes(e.from) && ids.includes(e.to))).toBe(true)
+    })
+
+    it('folders cover the whole space and match the space graph', async () => {
+      const space = (await app.inject({ method: 'GET', url: '/api/spaces/betrieb/graph' })).json() as GraphResponse
+      const page = (await app.inject({ method: 'GET', url: '/api/pages/home/graph?depth=1' })).json() as GraphResponse
+      // Everything but the start page lies under betrieb/ in the fixture.
+      const count = space.nodes.filter((n) => n.path.startsWith('betrieb/')).length
+      expect(space.folders).toEqual([{ key: 'betrieb', title: 'Betrieb', count }])
+      expect(page.folders).toEqual(space.folders)
     })
 
     it('Default-Tiefe ist 2; depth außerhalb 1..4 → 400', async () => {

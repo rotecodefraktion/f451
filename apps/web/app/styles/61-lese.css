@@ -351,6 +351,10 @@
   .statusbar-bottom {
     display: none;
   }
+  /* The star alone, so that the actions of the page fit into one row (#106). */
+  .bookmark-toggle span {
+    display: none;
+  }
 }
 
 /* ── Title row and meta line (frame switch `--page-head: title`, f451#60) ──

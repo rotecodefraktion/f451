@@ -60,7 +60,7 @@ test('Login', async () => {
   // identisch zu dessen Flow 1, hier ohne erneute Login-Gate-Assertion (bereits dort
   // abgedeckt), nur die Voraussetzung für die folgenden Editor-Flows.
   await page.goto('/wiki')
-  await page.getByRole('link', { name: /Mit Microsoft Entra anmelden/i }).click()
+  await page.locator('a[href^="/auth/login"]').click()
   await page.waitForURL(new RegExp(`/wiki/${SPACE}`))
 })
 

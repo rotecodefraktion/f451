@@ -1,33 +1,17 @@
 import type { GraphNodeStatus } from './types'
 
 /**
- * FORM je Workflow-Status — das farbfreie zweite Merkmal des Graph-Knotens.
+ * SHAPE per workflow status: the only mark of the status while the colour of a
+ * node stands for its folder or tag, and the colour-free second mark while it
+ * stands for the status.
  *
- * Warum es das gibt: Bis Teilschritt I unterschieden sich die Knotenpunkte der
- * Zustände `working`, `review` und `released` AUSSCHLIESSLICH in Füllung und
- * Ringfarbe; nur `archived` hatte mit `opacity: 0.6` ein zweites Merkmal. Für
- * Sehende mit Farbsinnstörung waren damit drei der vier Zustände auf der Fläche
- * ununterscheidbar — ein Bruch der zugesicherten Eigenschaft 3 der
- * Erscheinungsbild-Spec („Statusfarben tragen immer zusätzlich Zeichen und
- * Wort", `docs/superpowers/specs/2026-07-26-erscheinungsbild-2026-design.md`).
- * Gemeldet als Befund 5 im Bericht H5, s. Dateiende von
- * `app/styles/65-graph.css`.
+ * Shapes instead of the signs of the chips (`42-marke.css`): a node is only a
+ * few pixels wide (`nodeRadius` in `layout.ts`). The signs blur at that size,
+ * the silhouettes circle, diamond, triangle and square do not.
  *
- * Warum Form und nicht Zeichen: Der Punkt ist 18 px groß (r = 9, `nodeRadius`
- * in `components/graph/graph-view.tsx`). Die vier Zeichen des Marken-Bausteins
- * (`◔ ◑ ✓ ▤`, s. `app/styles/42-marke.css`) sind bei dieser Kantenlänge nicht
- * mehr auseinanderzuhalten — die Silhouetten Kreis / Raute / Dreieck / Quadrat
- * dagegen schon, und sie brauchen keinen zweiten Farbwert, dessen Kontrast
- * gegen vier Statusfüllungen in Hell UND Dunkel zu halten wäre.
- *
- * Warum als eigenes, reines Modul und nicht inline im Bauteil: So ist die
- * Unterscheidbarkeit prüfbar (`status-shape.test.ts`) und die LEGENDE zeichnet
- * beweisbar dieselben Formen wie die Fläche — eine Legende, die ein anderes
- * Merkmal zeigt als der Knoten, erklärt nichts.
- *
- * Alle Formen stehen im Kreis mit Radius `r`, damit die `nodeRadius`-abhängige
- * Geometrie des Bauteils (Beschriftungsabstand, Auswahl-Halo) unverändert
- * weiterrechnet.
+ * A module of its own, so that the difference is testable and the legend draws
+ * the same shapes as the canvas. All shapes stand in the circle of radius `r`,
+ * so label distance and halo hold for each of them.
  */
 export type StatusShape =
   /** `<circle r>` */

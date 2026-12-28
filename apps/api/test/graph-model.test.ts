@@ -4,6 +4,7 @@ import { edges, pages, spaces, tags } from '../src/db/schema.js'
 import {
   applyWorkflowStatus,
   buildSpaceGraph,
+  folderGroups,
   neighborhood,
   type GraphData,
 } from '../src/graph/space-graph.js'
@@ -118,6 +119,29 @@ describe.sequential('Graph-Datenmodul', () => {
 
     it('unbekanntes Zentrum → leerer Graph', () => {
       expect(neighborhood(graph, 'nope', 2)).toEqual({ nodes: [], edges: [] })
+    })
+  })
+
+  describe('folderGroups', () => {
+    it('groups by first path segment, from two pages on', () => {
+      expect(
+        folderGroups([
+          { path: 'index.md', title: 'Start' },
+          { path: 'single/index.md', title: 'Single' },
+          { path: 'settings/appearance/index.md', title: 'Appearance' },
+          { path: 'settings/index.md', title: 'Settings of the app' },
+          { path: 'settings/appearance/fonts/index.md', title: 'Fonts' },
+        ]),
+      ).toEqual([{ key: 'settings', title: 'Settings of the app', count: 3 }])
+    })
+
+    it('falls back to the key without a page of the folder itself', () => {
+      expect(
+        folderGroups([
+          { path: 'guide/one/index.md', title: 'One' },
+          { path: 'guide/two/index.md', title: 'Two' },
+        ]),
+      ).toEqual([{ key: 'guide', title: 'guide', count: 2 }])
     })
   })
 

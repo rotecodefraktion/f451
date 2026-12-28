@@ -4,10 +4,12 @@ import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { AccountMenu } from '../../../../components/account-menu'
+import { BookmarksGroup } from '../../../../components/bookmarks-group'
 import { NewPageButton } from '../../../../components/new-page-button'
 import { ToolTrigger } from '../../../../components/tool-trigger'
 import { Tree, type TreeNodeData } from '../../../../components/tree'
 import { ApiError, apiFetch } from '../../../../lib/api'
+import { getBookmarks, type PageRef } from '../../../../lib/bookmarks'
 import { getT } from '../../../../lib/i18n/server.js'
 import { importAvailable, parseImportOffer } from '../../../../lib/import-job'
 import { getMe } from '../../../../lib/session'
@@ -21,6 +23,7 @@ import {
   wikiReportHref,
   wikiReviewsHref,
   wikiSpaceHref,
+  wikiTagsHref,
   wikiTemplatesHref,
 } from '../../../../lib/urls'
 import { Shell, type TreeChrome } from '../../../shell'
@@ -29,6 +32,7 @@ interface SpaceSummary {
   id: string
   name: string
   defaultLang: string
+  canWrite?: boolean
 }
 
 /** Werkzeug-Icons (Redesign Phase 2, Handoff „Sidebar" — 1:1 aus
@@ -41,6 +45,13 @@ const GRAPH_ICON = (
     <circle cx="19" cy="6" r="2.5" />
     <circle cx="12" cy="18" r="2.5" />
     <path d="M6.5 7.5 11 16m2-8-4.5 8.5M7 6h10" />
+  </svg>
+)
+
+const TAGS_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+    <path d="M3 5a2 2 0 0 1 2-2h6l10 10-8 8L3 11V5Z" />
+    <circle cx="8" cy="8" r="1.5" />
   </svg>
 )
 
@@ -182,9 +193,10 @@ export default async function SpaceLayout({ children, params }: SpaceLayoutProps
   let spaces: SpaceSummary[]
   let tree: TreeNodeData[]
   let showImport: boolean
+  let bookmarks: PageRef[] | null
   try {
-    ;[spaces, tree, showImport] = await Promise.all([
-      apiFetch<SpaceSummary[]>('/api/spaces', { cookie: cookieHeader }),
+    ;[spaces, tree, showImport, bookmarks] = await Promise.all([
+      apiFetch<SpaceSummary[]>('/api/spaces?canWrite=true', { cookie: cookieHeader }),
       apiFetch<TreeNodeData[]>(apiSpaceTreePath(spaceId), { cookie: cookieHeader }),
       // Fail-soft (#128, #90): the import tool only shows when the API offers
       // a source (BookStack allow-list or file import); any error hides the link.
@@ -192,6 +204,8 @@ export default async function SpaceLayout({ children, params }: SpaceLayoutProps
         (r) => importAvailable(parseImportOffer(r)),
         () => false,
       ),
+      // Fail-soft (#106): `null` on any error, the group is hidden then.
+      getBookmarks(cookieHeader),
     ])
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
@@ -236,6 +250,7 @@ export default async function SpaceLayout({ children, params }: SpaceLayoutProps
         </div>
         <NewPageButton space={spaceId} />
       </div>
+      <BookmarksGroup bookmarks={bookmarks} currentSpaceId={spaceId} spaces={spaces} />
       <div className="grp">{t('sidebar.pagesGroup')}</div>
       {tree.length > 0 ? (
         <Tree space={spaceId} nodes={tree} />
@@ -267,6 +282,11 @@ export default async function SpaceLayout({ children, params }: SpaceLayoutProps
           {GRAPH_ICON}
           <span className="lbl">{t('sidebar.tools.graph.label')}</span>
           <span className="sub">{t('sidebar.tools.graph.desc')}</span>
+        </Link>
+        <Link className="tool" href={wikiTagsHref(spaceId)}>
+          {TAGS_ICON}
+          <span className="lbl">{t('sidebar.tools.tags.label')}</span>
+          <span className="sub">{t('sidebar.tools.tags.desc')}</span>
         </Link>
         <Link className="tool" href={wikiReportHref(spaceId)}>
           {REPORT_ICON}
@@ -328,7 +348,15 @@ export default async function SpaceLayout({ children, params }: SpaceLayoutProps
   )
 
   return (
-    <Shell space={space.name} spaces={spaces} currentSpaceId={spaceId} avatar={avatar} sidebar={sidebar} hasTree>
+    <Shell
+      space={space.name}
+      spaces={spaces}
+      currentSpaceId={spaceId}
+      spaceTools={{ newPage: true, canWrite: space.canWrite, importExport: showImport }}
+      avatar={avatar}
+      sidebar={sidebar}
+      hasTree
+    >
       {children}
     </Shell>
   )

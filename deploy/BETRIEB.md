@@ -45,7 +45,11 @@ der Proxy selbst ist NICHT Teil dieser Compose-Stacks.
    Kontoverknüpfung „Forgejo/GitHub verbinden" müssten sonst neu verknüpft
    werden), aber NICHT die einzige Quelle für irgendetwas.
 
-   **The one exception is `user_settings`** (migration 0013, personal themes):
+   **Bookmarks and recently opened pages** (`bookmarks`, `recent_pages`,
+   migration 0016) also live only here. Losing `pg-data` loses them; there is
+   no export, users set their bookmarks again.
+
+   **`user_settings` is the other exception** (migration 0013, personal themes):
    a user has no Git repository, so this table is the only copy of their
    personal theme. Losing `pg-data` loses every personal theme, like the
    sessions. The backup is the user's own export,
