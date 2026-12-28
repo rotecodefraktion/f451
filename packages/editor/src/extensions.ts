@@ -127,7 +127,8 @@ export function editorExtensions(): Extensions {
     withAlignAttribute(TableCell),
 
     // Codeblöcke mit Sprache (Attr `language`, Default-Verhalten der Extension) -------
-    CodeBlock,
+    // tiptap 3.3x added ArrowUp-exits-the-first-block (default on); keep the previous behaviour.
+    CodeBlock.configure({ exitOnArrowUp: false }),
 
     // Blockquotes (normales Zitat — Alerts sind ein eigener Node, siehe unten) --------
     Blockquote,
