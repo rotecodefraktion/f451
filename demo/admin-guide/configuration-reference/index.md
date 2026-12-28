@@ -113,6 +113,7 @@ See [[operations]] and [[backup-and-restore]].
 | `F451_RATE_LIMIT_AUTH_MAX` | A non-default auth rate limit is needed (per route, per client IP) | `10`/min |
 | `F451_RATE_LIMIT_SEARCH_MAX` | A non-default search rate limit is needed | `60`/min |
 | `F451_RATE_LIMIT_API_TOKEN_MAX` | A non-default limit for API-token traffic (MCP agents) is needed, per user across their tokens | `300`/min |
+| `F451_RATE_LIMIT_MCP_MAX` | A non-default limit for requests to the MCP service is needed, per client IP | `300`/min |
 | `F451_TRUST_PROXY` | This deployment always runs behind a reverse proxy — without it, every user shares one rate-limit bucket | — (no proxy trusted) |
 
 > [!IMPORTANT]
