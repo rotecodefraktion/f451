@@ -8,6 +8,22 @@ with a new major version.
 
 ## [Unreleased]
 
+### Added
+- Tag overview (#102): **Tags** in the sidebar lists all tags of a space with
+  the number of pages, nested tags (`sap/hana`) as a tree. A tag leads to its
+  pages, and the tags in the info panel are links now. New routes
+  `GET /api/spaces/:space/tags` and `GET /api/spaces/:space/tags/pages?tag=`.
+- Command palette (#105): the search dialog (⌘K) also finds commands, such as
+  "New page", "Open reviews", "Toggle light/dark" and switching the space. `>`
+  at the start searches commands only. `GET /api/spaces?canWrite=true` adds
+  `canWrite` to each space.
+- Bookmarks and recently opened pages (#106): **Bookmark** on a page puts it
+  into a group at the top of the sidebar, across all spaces. The search dialog
+  shows the recently opened pages while its field is empty; the history can be
+  cleared there. New routes `/api/me/bookmarks` and `/api/me/recent` (browser
+  session only, API tokens get a 403). Migration `0016`. Both live only in
+  Postgres, see [deploy/BETRIEB.md](deploy/BETRIEB.md).
+
 ## [1.4.0] — 2026-12-28
 
 Import from Markdown folders, Obsidian vaults, HTML folders and Office files;

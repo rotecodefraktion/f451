@@ -21,6 +21,21 @@ In spaces with classifications, search respects them: **strictly
 confidential** pages never appear in results, and **confidential** pages
 appear without a text snippet.
 
+While the field is empty, the dialog shows the pages you opened last, in any
+space. **Clear history** removes them. Only you can see your history.
+
+## Commands
+
+The search dialog also runs commands: type "new", "dark" or the name of a
+space, choose the command with the arrow keys and press Enter. Start with `>`
+to search commands only. Commands you have no permission for are not listed.
+
+## Tags
+
+Choose **Tags** in the sidebar to see every tag of the space with its number
+of pages. Tags with a slash, such as `sap/hana`, are listed below their parent.
+Click a tag to see its pages; the tags in a page's info panel lead there too.
+
 ## Graph view
 
 Choose **Graph view** in the sidebar to see a space's pages as a network

@@ -38,6 +38,7 @@ writing pages in it — for that, see the User Guide space.
   rebuilds for you
 - [[operations]] — health checks, troubleshooting, and running two
   instances on one host
+- [[changelog]] — what changed in each release, and what to do after an upgrade
 
 > [!NOTE]
 > **f451 has no role system of its own.** Who may sign in is decided by

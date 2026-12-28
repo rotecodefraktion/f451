@@ -45,6 +45,12 @@ row. If the page's body begins with a `# heading`, that heading becomes the
 title and leaves the body; otherwise the title from the frontmatter is
 used.
 
+## Bookmarks
+
+**Bookmark** next to **Edit** marks a page (on a phone only the star is
+shown). Your bookmarks from all spaces are listed at the top of the page tree;
+press the button again to remove one. Only you can see them.
+
 ## Pane toggles and status bar
 
 With **pane controls: top bar**, the buttons that open and close the page
