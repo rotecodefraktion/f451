@@ -9,6 +9,7 @@ import { generatePageId } from '../indexer/page-id.js'
 import { branchExists } from './lifecycle.js'
 import { draftBranchName } from './branch-name.js'
 import { gitBlobSha1 } from './blob-sha.js'
+import { trimChars } from './trim-chars.js'
 import { indexDraftPage } from './save.js'
 import { renderTemplate, templateDatum } from '../templates/render.js'
 
@@ -77,7 +78,7 @@ export class InvalidTitleError extends Error {
  *  Bindestrichen/Leerzeichen) — der Aufrufer wandelt das in eine
  *  `InvalidTitleError` (→ 400). */
 export function pathSegmentFromTitle(title: string): string | null {
-  const segment = slugify(title).replace(/^-+|-+$/g, '')
+  const segment = trimChars(slugify(title), '-')
   return segment.length === 0 ? null : segment
 }
 
@@ -112,7 +113,12 @@ export const INDEX_MD_SUFFIX = `/${INDEX_MD}`
  *  ausschließt): `POST /api/pages` liefert für JEDEN vom Schema akzeptierten Titel
  *  garantiert 201 mit parsePage-fehlerfreiem Initialinhalt. */
 export function normalizeTitle(title: string): string {
-  return title.replace(/\s*[\r\n]+\s*/g, ' ').trim()
+  // Split instead of `/\s*[\r\n]+\s*/g`, which is quadratic on long runs of spaces.
+  return title
+    .split(/[\r\n]+/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+    .join(' ')
 }
 
 /** Verzeichnis einer Seiten-Datei aus ihrem Pfad (immer `index.md` oder

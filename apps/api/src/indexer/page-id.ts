@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { randomInt } from 'node:crypto'
 
 /**
  * Stabile Seiten-Id (Phase 3.1, „Stabile Seiten-Id + Backfill + Redirect"):
@@ -10,7 +10,7 @@ import { randomBytes } from 'node:crypto'
  * Zeichen ersetzen musste, s. dortiger Kommentar) — der Draft-Branch bleibt
  * für neu angelegte/nachgerüstete Seiten also stets exakt `draft/<id>`.
  *
- * `node:crypto#randomBytes` statt `Math.random` (kollisionsarm, KEINE neue
+ * `node:crypto#randomInt` statt `Math.random` (kollisionsarm, KEINE neue
  * Dependency — Vorgabe der Phase). 10 Zeichen base36 ≈ 51,7 Bit Entropie:
  * für die zu erwartende Seitenzahl (Zehntausende, nicht Milliarden) reicht
  * das bei Weitem — nach dem Geburtstagsparadoxon bräuchte es weit über 10
@@ -27,8 +27,8 @@ const BASE36_ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz'
 /** Erzeugt eine neue, zufällige, stabile Seiten-Id (`p-<10-stelliges base36>`). */
 export function generatePageId(): string {
   let body = ''
-  for (const byte of randomBytes(ID_BODY_LENGTH)) {
-    body += BASE36_ALPHABET[byte % BASE36_ALPHABET.length]
+  for (let i = 0; i < ID_BODY_LENGTH; i++) {
+    body += BASE36_ALPHABET[randomInt(BASE36_ALPHABET.length)]
   }
   return `${ID_PREFIX}${body}`
 }
