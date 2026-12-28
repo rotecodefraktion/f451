@@ -715,12 +715,9 @@ dialog:not([open]) {
    mehr als zwei Klassen).
    ========================================================================= */
 
-/* Die Fläche eines Klappmenüs. Aliase: `.pop` (Konto-, Space-, Sprach-,
-   Format-Menü, Slash-Menü, Verweis-Popover, Befund-Popover, Graph-Popover)
-   und `.dmenu` (Entwurfs-Menü). Beide setzen alle fünf Eigenschaften unten
-   selbst nochmals — der Alias ist heute wertneutral. */
+/* The surface of a drop-down menu. Alias: `.dmenu` (draft menu), which sets
+   all five properties below again itself. */
 .menu,
-.pop,
 .dmenu {
   position: absolute;
   z-index: 25;
