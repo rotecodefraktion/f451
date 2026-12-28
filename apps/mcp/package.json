@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@f451/design-tokens": "workspace:*",
+    "@fastify/rate-limit": "^11.1.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "fastify": "^5.12.10",
     "zod": "^4.6.7"

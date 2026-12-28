@@ -76,6 +76,9 @@ services:
       F451_API_URL: http://api:3001
       PORT: 3002
       LOG_LEVEL: ${MCP_LOG_LEVEL:-info}
+      # Client IP and request limit, see deploy/BETRIEB.md ("API").
+      F451_TRUST_PROXY: ${F451_TRUST_PROXY:-}
+      F451_RATE_LIMIT_MCP_MAX: ${F451_RATE_LIMIT_MCP_MAX:-}
     expose:
       - "3002"
     healthcheck:
@@ -149,6 +152,7 @@ services:
       # 60/min (Suche), wenn nicht gesetzt.
       F451_RATE_LIMIT_AUTH_MAX: ${F451_RATE_LIMIT_AUTH_MAX:-}
       F451_RATE_LIMIT_SEARCH_MAX: ${F451_RATE_LIMIT_SEARCH_MAX:-}
+      F451_RATE_LIMIT_API_TOKEN_MAX: ${F451_RATE_LIMIT_API_TOKEN_MAX:-}
       # Reverse-Proxy-Hops (Phase 4a Task 2, Fix-Runde 1) — dieses Deployment
       # läuft IMMER hinter Caddy/Traefik (Spec §8); ohne diese Variable zählen
       # die Rate-Limits oben alle Nutzer in EINEM Zähler pro Route. Die

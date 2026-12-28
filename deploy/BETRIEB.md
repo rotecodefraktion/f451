@@ -91,6 +91,7 @@ Web-seitig gibt es genau EINE `NEXT_PUBLIC_*`-Variable (grep über
 | `F451_RATE_LIMIT_AUTH_MAX` | nein | `10` | Anfragen/Minute PRO Auth-Route und Client-IP (6 Routen, je EIGENER Zähler — kein Gesamtbudget). |
 | `F451_RATE_LIMIT_SEARCH_MAX` | nein | `60` | Anfragen/Minute für `GET /api/search` pro Client-IP; Aufrufe mit API-Token zählen pro Nutzer. |
 | `F451_RATE_LIMIT_API_TOKEN_MAX` | nein | `300` | Anfragen/Minute für alle Aufrufe mit API-Token (`/api`, `/media`), pro Nutzer über alle seine Tokens. Überschreitung → 429 mit `Retry-After`. |
+| `F451_RATE_LIMIT_MCP_MAX` | no | `300` | Read by the `mcp` service: requests per minute and client IP to `/mcp`, with or without a valid token (429 with `Retry-After`). The client IP comes from `F451_TRUST_PROXY`, which `mcp` reads as well; agents behind one shared address share the counter. |
 | `F451_TRUST_PROXY` | nein, aber siehe Warnung unten | — (kein Proxy vertraut) | Anzahl vertrauter Reverse-Proxy-Hops für `X-Forwarded-For` (Zahl `n`) oder `true` (NUR exotische Setups, siehe unten). Steuert, welche IP als Client-IP für die Rate-Limits gilt. |
 | `F451_PUBLIC_BASE_URL` | in Produktion: ja | — (Host-Header-Fallback) | Öffentliche Basis-URL (Schema+Host, ohne Pfad) — Basis der OAuth-`redirect_uri` UND „eigene Origin" des CSRF-Origin-Checks. **Fehlkonfiguration blockiert ALLE mutierenden Browser-Requests mit 403.** |
 
@@ -677,13 +678,13 @@ Agent neu aufsetzt, statt fremde Änderungen still zu überschreiben.
 | „Kein verbundenes Forgejo-/GitHub-Konto" | Siehe Voraussetzung 2 oben — muss ein Mensch im Browser erledigen. |
 | „nur Lese-Rechte (Scope read)" | Token mit Scope `write` erzeugen. |
 | `405` auf GET/DELETE `/mcp` | Erwartet: der Dienst läuft zustandslos und akzeptiert nur POST. |
-| Zu viele Anfragen (429) | Rate-Limits der API greifen auch für Agenten (u.a. Suche 60/min) — siehe Merkposten unten. |
+| Zu viele Anfragen (429) | Rate-Limits der API greifen auch für Agenten (u.a. Suche 60/min) — see "Rate limits" below. |
 
-**Merkposten Rate-Limits:** Die API-Limits sind auf menschliches Tempo
-ausgelegt. Ein Agent, der „lies den ganzen Baum" ausführt, kann sie auslösen.
-Ein eigenes, pro Token/Nutzer zählendes Limit für Token-Auth ist noch nicht
-umgesetzt; bei Bedarf zusammen mit `F451_TRUST_PROXY` nachziehen, sonst zählen
-alle Agenten in denselben Topf.
+**Rate limits:** calls with an API token are counted per user
+(`F451_RATE_LIMIT_API_TOKEN_MAX`, 300 per minute), the search has its own limit
+(60 per minute). The MCP service itself also limits the requests per client IP
+(`F451_RATE_LIMIT_MCP_MAX`, 300 per minute). Without the right
+`F451_TRUST_PROXY` all agents share that one counter.
 
 ### Prüfen, ob der Dienst lebt
 
