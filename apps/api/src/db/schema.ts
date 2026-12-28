@@ -404,9 +404,9 @@ export const pageReleases = pgTable(
  * Personal theme (theming spec §2): one row per user, `theme` is the normalised
  * theme file (`name`, `base`, `light`, `dark`, optional `use`).
  *
- * The ONE table not derivable from Git — a user has no repository. Losing
- * `pg-data` loses personal themes (like sessions); `GET /api/me/theme?format=yaml`
- * is the backup.
+ * Not derivable from Git — a user has no repository (the same holds for
+ * `bookmarks` and `recentPages` below). Losing `pg-data` loses personal themes
+ * (like sessions); `GET /api/me/theme?format=yaml` is the backup.
  */
 export const userSettings = pgTable('user_settings', {
   userId: text('user_id')
@@ -415,6 +415,46 @@ export const userSettings = pgTable('user_settings', {
   theme: jsonb('theme').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+/**
+ * Bookmarked pages of a user (#106). Like `userSettings` not derivable from
+ * Git: losing `pg-data` loses them.
+ *
+ * Deliberately NO foreign key to `pages` (nor to `spaces`): a full reindex may
+ * delete and recreate page rows, which must not delete bookmarks. Reading joins
+ * with `pages` and leaves out entries whose page is missing at the moment.
+ */
+export const bookmarks = pgTable(
+  'bookmarks',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    pageId: text('page_id').notNull(),
+    /** Part of the join: an id that later turns up in another space is another page. */
+    spaceId: text('space_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.pageId] })],
+)
+
+/**
+ * Recently opened pages of a user (#106), capped per user in
+ * `routes/me-pages.ts`. Not derivable from Git and without a foreign key to
+ * `pages`, for the same reasons as `bookmarks`.
+ */
+export const recentPages = pgTable(
+  'recent_pages',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    pageId: text('page_id').notNull(),
+    spaceId: text('space_id').notNull(),
+    openedAt: timestamp('opened_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.pageId] })],
+)
 
 export const schema = {
   spaces,
@@ -429,4 +469,6 @@ export const schema = {
   apiTokens,
   pageVersions,
   userSettings,
+  bookmarks,
+  recentPages,
 }

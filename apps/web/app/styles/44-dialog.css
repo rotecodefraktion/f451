@@ -290,6 +290,16 @@ dialog:not([open]) {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
+/* Heading of "Recently opened" with its clear button (#106). It stands above the
+   listbox, not in it; the side padding is that of `.search-results`, so the
+   heading aligns with the other group headings. */
+.search-recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) 0;
+}
 .search-results {
   padding: var(--space-2);
 }

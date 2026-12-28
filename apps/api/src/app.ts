@@ -54,6 +54,7 @@ import { registerTemplatesRoutes } from './routes/templates.js'
 import { registerThemeRoutes } from './routes/theme.js'
 import { registerBrandRoutes } from './routes/brand.js'
 import { registerThemeStylesheetRoutes } from './routes/theme-stylesheet.js'
+import { registerMePagesRoutes } from './routes/me-pages.js'
 import { registerMeThemeRoutes } from './routes/me-theme.js'
 import { registerThemeEditorRoutes } from './routes/theme-editor.js'
 import { registerThemeContrastRoutes } from './routes/theme-contrast.js'
@@ -860,6 +861,8 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     registerTagRoutes(app, graphDeps)
     registerBacklinkRoutes(app, graphDeps)
     registerReviewRoutes(app, graphDeps)
+    // Bookmarks and recently opened pages (#106): per user, so only with auth.
+    if (access) registerMePagesRoutes(app, { db, spaces: opts.spaces, access })
     registerTemplatesRoutes(app, {
       spaces: opts.spaces,
       providerRegistry: opts.providerRegistry,

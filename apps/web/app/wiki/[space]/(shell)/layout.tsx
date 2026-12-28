@@ -4,10 +4,12 @@ import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { AccountMenu } from '../../../../components/account-menu'
+import { BookmarksGroup } from '../../../../components/bookmarks-group'
 import { NewPageButton } from '../../../../components/new-page-button'
 import { ToolTrigger } from '../../../../components/tool-trigger'
 import { Tree, type TreeNodeData } from '../../../../components/tree'
 import { ApiError, apiFetch } from '../../../../lib/api'
+import { getBookmarks, type PageRef } from '../../../../lib/bookmarks'
 import { getT } from '../../../../lib/i18n/server.js'
 import { importAvailable, parseImportOffer } from '../../../../lib/import-job'
 import { getMe } from '../../../../lib/session'
@@ -191,8 +193,9 @@ export default async function SpaceLayout({ children, params }: SpaceLayoutProps
   let spaces: SpaceSummary[]
   let tree: TreeNodeData[]
   let showImport: boolean
+  let bookmarks: PageRef[] | null
   try {
-    ;[spaces, tree, showImport] = await Promise.all([
+    ;[spaces, tree, showImport, bookmarks] = await Promise.all([
       apiFetch<SpaceSummary[]>('/api/spaces?canWrite=true', { cookie: cookieHeader }),
       apiFetch<TreeNodeData[]>(apiSpaceTreePath(spaceId), { cookie: cookieHeader }),
       // Fail-soft (#128, #90): the import tool only shows when the API offers
@@ -201,6 +204,8 @@ export default async function SpaceLayout({ children, params }: SpaceLayoutProps
         (r) => importAvailable(parseImportOffer(r)),
         () => false,
       ),
+      // Fail-soft (#106): `null` on any error, the group is hidden then.
+      getBookmarks(cookieHeader),
     ])
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
@@ -245,6 +250,7 @@ export default async function SpaceLayout({ children, params }: SpaceLayoutProps
         </div>
         <NewPageButton space={spaceId} />
       </div>
+      <BookmarksGroup bookmarks={bookmarks} currentSpaceId={spaceId} spaces={spaces} />
       <div className="grp">{t('sidebar.pagesGroup')}</div>
       {tree.length > 0 ? (
         <Tree space={spaceId} nodes={tree} />

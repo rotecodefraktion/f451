@@ -10,7 +10,10 @@ export const search: Messages['search'] = {
   error: 'Search is currently unavailable — please try again later.',
   noResults: 'No matches for "{query}".',
   noCommands: 'No command matches "{query}".',
+  clearRecent: 'Clear history',
+  clearRecentError: 'The history could not be cleared.',
   groups: {
+    recent: 'Recently opened',
     commands: 'Commands',
     pages: 'Pages',
   },

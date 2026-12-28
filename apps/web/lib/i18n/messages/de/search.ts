@@ -18,7 +18,10 @@ export const search = {
   error: 'Die Suche ist derzeit nicht erreichbar — bitte später erneut versuchen.',
   noResults: 'Keine Treffer für „{query}“.',
   noCommands: 'Kein Befehl passt zu „{query}“.',
+  clearRecent: 'Verlauf löschen',
+  clearRecentError: 'Der Verlauf konnte nicht gelöscht werden.',
   groups: {
+    recent: 'Zuletzt geöffnet',
     commands: 'Befehle',
     pages: 'Seiten',
   },

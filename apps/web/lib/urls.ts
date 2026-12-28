@@ -169,6 +169,26 @@ export function apiSpaceTagPagesPath(space: string, tag: string): string {
   return `${apiSpaceTagsPath(space)}/pages?tag=${encodeURIComponent(tag)}`
 }
 
+/** API path of the user's bookmarks (#106). */
+export function apiMeBookmarksPath(): string {
+  return '/api/me/bookmarks'
+}
+
+/** API path that sets (`PUT`) or removes (`DELETE`) one bookmark (#106). */
+export function apiMeBookmarkPath(pageId: string): string {
+  return `${apiMeBookmarksPath()}/${encodeURIComponent(pageId)}`
+}
+
+/** API path of the user's recently opened pages (#106); `DELETE` clears them. */
+export function apiMeRecentPath(): string {
+  return '/api/me/recent'
+}
+
+/** API path that records a page as just opened (`PUT`, #106). */
+export function apiMeRecentPagePath(pageId: string): string {
+  return `${apiMeRecentPath()}/${encodeURIComponent(pageId)}`
+}
+
 /** API path that releases a page's draft (`POST /api/pages/:id/release`). */
 export function apiPageReleasePath(pageId: string): string {
   return `/api/pages/${encodeURIComponent(pageId)}/release`

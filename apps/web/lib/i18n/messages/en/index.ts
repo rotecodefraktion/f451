@@ -25,5 +25,6 @@ import { shortcuts } from './shortcuts.js'
 import { importMessages } from './import.js'
 import { reviews } from './reviews.js'
 import { tags } from './tags.js'
+import { bookmarks } from './bookmarks.js'
 
-export const en: Messages = { shell, sidebar, editor, read, review, search, actions, errors, graph, schema, templates, settings, shortcuts, import: importMessages, reviews, tags }
+export const en: Messages = { shell, sidebar, editor, read, review, search, actions, errors, graph, schema, templates, settings, shortcuts, import: importMessages, reviews, tags, bookmarks }

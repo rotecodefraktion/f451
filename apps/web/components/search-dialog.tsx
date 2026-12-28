@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import type { PageRef } from '../lib/bookmarks'
 import {
   buildCommands,
   matchCommands,
@@ -13,7 +14,7 @@ import {
 import { useT } from '../lib/i18n/provider.js'
 import { parseSnippet } from '../lib/snippet'
 import { toggleTheme } from '../lib/theme-toggle'
-import { wikiPageHref } from '../lib/urls'
+import { apiMeRecentPath, wikiPageHref } from '../lib/urls'
 
 /** A hit of `GET /api/search?q=&space=` (see apps/api/src/routes/search.ts). */
 interface SearchResult {
@@ -35,7 +36,7 @@ interface SearchOutcome {
 }
 
 /** One selectable row; `key` is stable while the lists around it change. */
-type PaletteItem = { key: string } & ({ command: Command } | { result: SearchResult })
+type PaletteItem = { key: string } & ({ command: Command } | { page: PageRef })
 
 const DEBOUNCE_MS = 250
 
@@ -91,6 +92,8 @@ export interface SearchDialogProps {
  * The dialog lists commands and pages (#105). Which commands exist and match is
  * decided in `lib/commands.ts`, synchronously — they never wait for the search
  * request and stay usable when it fails. A leading `>` skips the page search.
+ * While the input is empty the recently opened pages (#106) stand above the
+ * commands, without the page that is open.
  *
  * It opens by a click on the trigger, by `OPEN_SEARCH_EVENT` or by ⌘K/Ctrl+K
  * (`preventDefault` against e.g. Firefox's address bar search). It is a native
@@ -105,6 +108,8 @@ export function SearchDialog({ trigger = true, commandContext }: SearchDialogPro
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [outcome, setOutcome] = useState<SearchOutcome | null>(null)
+  const [recent, setRecent] = useState<PageRef[]>([])
+  const [clearFailed, setClearFailed] = useState(false)
   // The row the user moved to. `null` means "the first one". Kept as a key, not
   // as a position, so rows that arrive late cannot shift the selection.
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
@@ -112,8 +117,10 @@ export function SearchDialog({ trigger = true, commandContext }: SearchDialogPro
   const dialogRef = useRef<HTMLDialogElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const router = useRouter()
+  const pathname = usePathname()
   const { t } = useT()
 
+  const inputEmpty = query.trim() === ''
   const paletteQuery = parsePaletteQuery(query)
   const { term, commandsOnly } = paletteQuery
   /** Term of the page search; empty means no search. */
@@ -124,12 +131,19 @@ export function SearchDialog({ trigger = true, commandContext }: SearchDialogPro
   const currentOutcome = searchTerm !== '' && outcome?.term === searchTerm ? outcome : null
   const results = currentOutcome?.results ?? []
 
+  // `usePathname()` is encoded like `wikiPageHref` (see `active-link.tsx`).
+  const recentItems = (inputEmpty ? recent : [])
+    .filter((page) => wikiPageHref(page.space, page.id) !== pathname)
+    .map((page) => ({ key: `recent:${page.space}/${page.id}`, page }))
   const commandItems = commands.map((command) => ({ key: `command:${command.id}`, command }))
-  const resultItems = results.map((result) => ({ key: `page:${result.space}/${result.id}`, result }))
-  const items: PaletteItem[] = [...commandItems, ...resultItems]
+  const resultItems = results.map((page) => ({ key: `page:${page.space}/${page.id}`, page }))
+  // One list for the keyboard, in the order of the groups below.
+  const items: PaletteItem[] = [...recentItems, ...commandItems, ...resultItems]
+  const firstCommand = recentItems.length
+  const firstResult = firstCommand + commandItems.length
   const selectedIndex = items.findIndex((item) => item.key === selectedKey)
   // Nothing is preselected on an empty input: ⌘K and Enter must not run a command.
-  const activeIndex = selectedIndex === -1 && items.length > 0 && query.trim() !== '' ? 0 : selectedIndex
+  const activeIndex = selectedIndex === -1 && items.length > 0 && !inputEmpty ? 0 : selectedIndex
 
   // ⌘K / Ctrl+K opens the dialog — globally, wherever the focus is.
   useEffect(() => {
@@ -175,11 +189,27 @@ export function SearchDialog({ trigger = true, commandContext }: SearchDialogPro
       setOpen(false)
       setQuery('')
       setOutcome(null)
+      setRecent([])
+      setClearFailed(false)
       setSelectedKey(null)
     }
     dialog.addEventListener('close', onClose)
     return () => dialog.removeEventListener('close', onClose)
   }, [])
+
+  // Recently opened pages, fresh on every opening. Without them (error, no
+  // session) the dialog simply starts with the commands.
+  useEffect(() => {
+    if (!open) return
+    const controller = new AbortController()
+    fetch(apiMeRecentPath(), { credentials: 'same-origin', signal: controller.signal })
+      .then((res) => (res.ok ? (res.json() as Promise<PageRef[]>) : []))
+      .then((pages) => {
+        if (!controller.signal.aborted) setRecent(pages)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [open])
 
   // Debounced search against /api/search — a relative fetch through the Next
   // rewrites, `credentials: 'same-origin'` passes the session cookie. One
@@ -237,7 +267,20 @@ export function SearchDialog({ trigger = true, commandContext }: SearchDialogPro
       runCommand(item.command)
     } else {
       setOpen(false)
-      router.push(wikiPageHref(item.result.space, item.result.id))
+      router.push(wikiPageHref(item.page.space, item.page.id))
+    }
+  }
+
+  async function clearRecent() {
+    setClearFailed(false)
+    try {
+      const res = await fetch(apiMeRecentPath(), { method: 'DELETE', credentials: 'same-origin' })
+      if (!res.ok) throw new Error(`API responded with ${res.status}`)
+      setRecent([])
+      // The button disappears with the group: keep the focus in the dialog.
+      inputRef.current?.focus()
+    } catch {
+      setClearFailed(true)
     }
   }
 
@@ -290,8 +333,10 @@ export function SearchDialog({ trigger = true, commandContext }: SearchDialogPro
     if (!currentOutcome) status = t('search.loading')
     else if (!currentOutcome.results) status = t('search.error')
     else if (results.length === 0) status = t('search.noResults', { query: term })
+  } else if (clearFailed) {
+    status = t('search.clearRecentError')
   }
-  const failed = currentOutcome !== null && currentOutcome.results === null
+  const failed = inputEmpty ? clearFailed : currentOutcome !== null && currentOutcome.results === null
 
   return (
     <>
@@ -325,10 +370,39 @@ export function SearchDialog({ trigger = true, commandContext }: SearchDialogPro
         </div>
 
         <div className="search-dialog-body">
-          {term === '' && !commandsOnly ? <p className="search-dialog-hint">{t('search.idle')}</p> : null}
+          {inputEmpty ? <p className="search-dialog-hint">{t('search.idle')}</p> : null}
+
+          {/* Outside the listbox, which may only contain options and groups; the
+              group below refers to the heading by id. */}
+          {recentItems.length > 0 ? (
+            <div className="search-recent-head">
+              <span className="grp" id="search-group-recent">
+                {t('search.groups.recent')}
+              </span>
+              <button type="button" className="btn quiet small" onClick={clearRecent}>
+                {t('search.clearRecent')}
+              </button>
+            </div>
+          ) : null}
 
           {items.length > 0 ? (
             <div className="search-results" id="search-dialog-results" role="listbox" aria-label={t('search.resultsAriaLabel')}>
+              {recentItems.length > 0 ? (
+                <div role="group" aria-labelledby="search-group-recent">
+                  {recentItems.map((item, index) => (
+                    <div
+                      key={item.key}
+                      className={`search-result-item${index === activeIndex ? ' active' : ''}`}
+                      {...optionProps(item, index)}
+                    >
+                      <span className="row">
+                        <span className="title">{item.page.title}</span>
+                        <span className="tag">{item.page.space}</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
               {commandItems.length > 0 ? (
                 <div role="group" aria-labelledby="search-group-commands">
                   <div className="grp" id="search-group-commands" role="presentation">
@@ -337,8 +411,8 @@ export function SearchDialog({ trigger = true, commandContext }: SearchDialogPro
                   {commandItems.map((item, index) => (
                     <div
                       key={item.key}
-                      className={`search-result-item${index === activeIndex ? ' active' : ''}`}
-                      {...optionProps(item, index)}
+                      className={`search-result-item${firstCommand + index === activeIndex ? ' active' : ''}`}
+                      {...optionProps(item, firstCommand + index)}
                     >
                       <span className="row">
                         <span className="title">{item.command.label}</span>
@@ -355,18 +429,18 @@ export function SearchDialog({ trigger = true, commandContext }: SearchDialogPro
                   {resultItems.map((item, index) => (
                     <div
                       key={item.key}
-                      className={`search-result-item${commandItems.length + index === activeIndex ? ' active' : ''}`}
-                      {...optionProps(item, commandItems.length + index)}
+                      className={`search-result-item${firstResult + index === activeIndex ? ' active' : ''}`}
+                      {...optionProps(item, firstResult + index)}
                     >
                       <span className="row">
-                        <span className="title">{item.result.title}</span>
-                        {item.result.classification === 'confidential' ? (
+                        <span className="title">{item.page.title}</span>
+                        {item.page.classification === 'confidential' ? (
                           <span className="chip warn">{t('read.classification.confidential')}</span>
                         ) : null}
-                        <span className="tag">{item.result.space}</span>
+                        <span className="tag">{item.page.space}</span>
                       </span>
                       <span className="snippet">
-                        {parseSnippet(item.result.snippet).map((segment, i) =>
+                        {parseSnippet(item.page.snippet).map((segment, i) =>
                           segment.highlighted ? (
                             <mark className="hl" key={i}>
                               {segment.text}
