@@ -5,6 +5,7 @@ import { PageView, type PageData } from '../../../../../components/page-view'
 import { Rail } from '../../../../../components/rail'
 import { ApiError, apiFetch } from '../../../../../lib/api'
 import type { Backlink } from '../../../../../lib/backlinks'
+import { getBookmarks, type PageRef } from '../../../../../lib/bookmarks'
 import type { GraphData } from '../../../../../lib/graph/types'
 import { getT } from '../../../../../lib/i18n/server.js'
 import { parseImportOffer } from '../../../../../lib/import-job'
@@ -72,8 +73,9 @@ export default async function WikiPage({ params }: PageProps) {
   let metadataSchema: MetadataSchema | null
   let backlinks: Backlink[] | null
   let officeExport: boolean
+  let bookmarks: PageRef[] | null
   try {
-    ;[data, miniGraph, metadataSchema, backlinks, officeExport] = await Promise.all([
+    ;[data, miniGraph, metadataSchema, backlinks, officeExport, bookmarks] = await Promise.all([
       apiFetch<PageData | { redirectTo: string }>(`/api/pages/${encodeURIComponent(pageId)}`, {
         cookie: cookieHeader,
       }),
@@ -92,6 +94,8 @@ export default async function WikiPage({ params }: PageProps) {
         (r) => parseImportOffer(r).office,
         () => false,
       ),
+      // State of the bookmark toggle (#106); shared with the layout's request.
+      getBookmarks(cookieHeader),
     ])
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
@@ -113,9 +117,14 @@ export default async function WikiPage({ params }: PageProps) {
     redirect(wikiPageHref(spaceId, data.redirectTo))
   }
 
+  const { id } = data
   return (
     <>
-      <PageView data={data} officeExport={officeExport} />
+      <PageView
+        data={data}
+        officeExport={officeExport}
+        bookmarked={bookmarks ? bookmarks.some((b) => b.id === id) : null}
+      />
       <Rail
         headings={data.headings}
         tags={data.tags}

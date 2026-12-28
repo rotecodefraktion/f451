@@ -4,6 +4,7 @@ import { SearchDialog, SearchTrigger } from '../components/search-dialog'
 import { ShortcutsDialog } from '../components/shortcuts-dialog'
 import { SpaceSwitcher, type SpaceSwitcherSpace } from '../components/space-switcher'
 import { LegalLinks } from '../components/legal-links'
+import type { CommandContext } from '../lib/commands'
 import { getT } from '../lib/i18n/server.js'
 import { getBrand, getFrame } from '../lib/resolved-theme.js'
 import { LangSwitcher } from './lang-switcher.js'
@@ -37,6 +38,10 @@ export interface ShellProps {
    */
   spaces?: SpaceSwitcherSpace[]
   currentSpaceId?: string
+  /** What the space's sidebar offers beyond its fixed links, so the commands of
+   *  the search dialog (#105) appear under the same conditions. Left out, those
+   *  commands are missing. */
+  spaceTools?: Pick<CommandContext, 'newPage' | 'canWrite' | 'importExport'>
   /** Avatar-/Login-Slot rechts in der Topbar. Wird von Task 2 aus /api/me befüllt. */
   avatar?: ReactNode
   /**
@@ -86,6 +91,7 @@ export async function Shell({
   space,
   spaces,
   currentSpaceId,
+  spaceTools,
   avatar,
   sidebar,
   hasTree = false,
@@ -101,6 +107,7 @@ export async function Shell({
   // the pane switches sit in the top bar instead of the edge grips. The graph
   // view has no panes, so it gets neither.
   const barPanes = variant !== 'graph' && frame.paneControls === 'topbar'
+  const commandContext: CommandContext = { spaces, currentSpaceId, ...spaceTools }
 
   const brandBlock = (
     <div className="brand">
@@ -161,7 +168,7 @@ export async function Shell({
           {/* Pane switches around the search, in reading order: the tree's
               switch left of it, the info sidebar's right of it. */}
           {barPanes ? <PaneBarToggle pane="nav" shortcuts /> : null}
-          <SearchDialog />
+          <SearchDialog commandContext={commandContext} />
           {barPanes ? <PaneBarToggle pane="rail" /> : null}
           {/* Nur der Dialog, ohne sichtbaren Auslöser — geöffnet wird er per `?`
               oder per CustomEvent aus der Werkzeugliste der linken Leiste. Er
@@ -191,7 +198,7 @@ export async function Shell({
           </header>
           {/* Both dialogs outside the header: a dialog inside a `display: none`
               ancestor would not show even in the top layer. */}
-          <SearchDialog trigger={false} />
+          <SearchDialog trigger={false} commandContext={commandContext} />
           <ShortcutsDialog />
         </>
       )}

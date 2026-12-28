@@ -309,6 +309,12 @@ const errorSchema = {
 
 const spaceListSchema = {
   tags: ['pages'],
+  querystring: {
+    type: 'object',
+    properties: {
+      canWrite: { type: 'boolean', description: 'Also report per space whether the user may write.' },
+    },
+  },
   response: {
     200: {
       type: 'array',
@@ -318,6 +324,7 @@ const spaceListSchema = {
           id: { type: 'string' },
           name: { type: 'string' },
           defaultLang: { type: 'string' },
+          canWrite: { type: 'boolean' },
         },
         required: ['id', 'name', 'defaultLang'],
       },
@@ -559,7 +566,7 @@ export function registerPagesRoutes(app: FastifyInstance, deps: PagesDeps): void
   // werden, fehlen sonst in der generierten OpenAPI-Spec (siehe Kommentar zu
   // `/healthz`/`/readyz` oben in dieser Datei).
   app.register(async (instance) => {
-    instance.get('/api/spaces', { schema: spaceListSchema }, async (req) => {
+    instance.get<{ Querystring: { canWrite?: boolean } }>('/api/spaces', { schema: spaceListSchema }, async (req) => {
       let spaces = deps.spaces
       if (deps.access) {
         // Proben parallel (Plan Task 5) — je Space eine Provider-Probe (gecacht).
@@ -567,7 +574,13 @@ export function registerPagesRoutes(app: FastifyInstance, deps: PagesDeps): void
         const allowed = await Promise.all(deps.spaces.map((s) => deps.access!.canRead(userId, s)))
         spaces = deps.spaces.filter((_, i) => allowed[i])
       }
-      return spaces.map((s) => ({ id: s.id, name: s.name, defaultLang: s.defaultLang }))
+      const list = spaces.map((s) => ({ id: s.id, name: s.name, defaultLang: s.defaultLang }))
+      if (!req.query.canWrite) return list
+      // Opt-in: one more (cached) provider probe per space.
+      const { canWrite } = deps
+      const userId = req.user?.id
+      const writable = await Promise.all(spaces.map((s) => (canWrite && userId ? canWrite(userId, s) : false)))
+      return list.map((s, i) => ({ ...s, canWrite: writable[i] }))
     })
 
     instance.get<{ Params: { space: string } }>(
