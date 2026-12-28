@@ -138,7 +138,7 @@ services:
       # ist die betreffende Env-Variable in DIESEM Referenz-Deployment inert,
       # selbst wenn sie in `.env` gesetzt ist (Compose reicht NUR explizit
       # gelistete Variablen an den Container durch). Abgleich-Vorgehen und
-      # vollständige Referenz: `deploy/BETRIEB.md` Abschnitt „Env-Referenz".
+      # full reference: `deploy/BETRIEB.md`, section "Environment reference".
       F451_SPACES: ${F451_SPACES:-}
       F451_FORGEJO_URL: ${F451_FORGEJO_URL:-}
       F451_FORGEJO_TOKEN: ${F451_FORGEJO_TOKEN:-}
@@ -189,7 +189,7 @@ services:
       # läuft IMMER hinter Caddy/Traefik (Spec §8); ohne diese Variable zählen
       # die Rate-Limits oben alle Nutzer in EINEM Zähler pro Route. Die
       # korrekte Hop-Zahl hängt von der tatsächlichen Proxy-Kette ab — siehe
-      # `deploy/BETRIEB.md` Abschnitt „Env-Referenz".
+      # `deploy/BETRIEB.md`, section "Environment reference".
       F451_TRUST_PROXY: ${F451_TRUST_PROXY:-}
       # Öffentliche Basis-URL (Phase 2d Task 3 + Phase 4a Task 3) — seit Phase
       # 4a sicherheitsrelevant (OAuth-redirect_uri + CSRF-Origin-Check), siehe

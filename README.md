@@ -163,7 +163,7 @@ listed in [`CHANGELOG.md`](CHANGELOG.md).
 ## Operations
 
 Architecture, all environment variables, backup and restore, incident playbook
-and monitoring: [`deploy/BETRIEB.md`](deploy/BETRIEB.md) (German). In short: the
+and monitoring: [`deploy/BETRIEB.md`](deploy/BETRIEB.md). In short: the
 only thing you cannot lose is the Git repository — the database can always be
 rebuilt from it.
 

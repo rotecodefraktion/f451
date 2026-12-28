@@ -1,49 +1,51 @@
-# Betrieb
+# Operations
 
-Betriebsdoku für das f451-Deployment: Architektur, Umgebungsvariablen, Restore
-nach Totalverlust, Störungsverhalten und Monitoring. Zielgruppe: wer den Stack
-betreibt (nicht: wer daran entwickelt — dafür `apps/api/README.md` und
-`apps/web/README.md`). Alle Angaben sind gegen den Code verifiziert (Grep über
-`process.env.F451_*` in `apps/api/src/`), nicht aus `.env.example` abgeschrieben.
+Operations documentation for the f451 deployment: architecture, environment
+variables, restore after total loss, failure behaviour and monitoring. Audience:
+whoever operates the stack (not: whoever develops it — for that see
+`apps/api/README.md` and `apps/web/README.md`). All statements are verified
+against the code (grep for `process.env.F451_*` in `apps/api/src/`), not copied
+from `.env.example`.
 
-## 1. Architektur-Überblick
+## 1. Architecture overview
 
-Zwei Docker-Compose-Stacks, getrennt nach Lebenszyklus und Kritikalität (Spec
-§8), davor in Produktion ein Reverse Proxy (Caddy/Traefik) als TLS-Eingang —
-der Proxy selbst ist NICHT Teil dieser Compose-Stacks.
+Two Docker Compose stacks, separated by lifecycle and criticality (spec §8), and
+in production a reverse proxy (Caddy/Traefik) in front of them as the TLS
+entry point — the proxy itself is NOT part of these Compose stacks.
 
-1. **`deploy/git/`** — Forgejo (Git-Infrastruktur, Quelle der Wahrheit für
-   Wiki-Inhalte). Ein Service (`forgejo`), ein Volume:
-   - **`forgejo-data`** — Repos + Forgejo-Konfiguration + Forgejo-eigene
-     SQLite-DB. **Das einzige backup-kritische Volume** des gesamten
-     Deployments (Spec §8). Ohne Backup dieses Volumes sind Wiki-Inhalte
-     unwiederbringlich verloren.
+1. **`deploy/git/`** — Forgejo (Git infrastructure, source of truth for wiki
+   content). One service (`forgejo`), one volume:
+   - **`forgejo-data`** — repositories + Forgejo configuration + Forgejo's own
+     SQLite database. **The only backup-critical volume** of the whole
+     deployment (spec §8). Without a backup of this volume, wiki content is
+     irretrievably lost.
 
-2. **`deploy/wiki/`** — die Anwendung selbst: fünf Services.
-   - `web` (Next.js, Build-Zeit-Konfiguration `API_URL`, siehe Abschnitt 2) —
-     proxyt `/api`, `/auth`, `/admin`, `/media` intern an `api`, `/drawio`
-     an den `drawio`-Container (draw.io-Embed same-origin, siehe Abschnitt 2)
-     und `/mcp` an den `mcp`-Container (Abschnitt 8).
-   - `api` (Fastify) — Indexierung, Lese-/Schreib-API, Webhooks, Admin-Endpunkte,
-     Drift-Job, Session-Sweeper.
-   - `postgres` — Index (Seiteninhalt/Suchvektor/Kanten), Sessions,
-     Provider-Token (verschlüsselt), Locks. Volume **`pg-data`**.
-   - `drawio` (self-hosted draw.io, Phase 3e) — kein persistentes Volume, rein
-     zustandslos.
-   - `mcp` (MCP-Server für KI-Agenten, Abschnitt 8) — zustandslos, kein Volume,
-     **kein Port-Export**; erreichbar ausschließlich über `web` unter `/mcp`.
+2. **`deploy/wiki/`** — the application itself: five services.
+   - `web` (Next.js, build-time configuration `API_URL`, see section 2) —
+     proxies `/api`, `/auth`, `/admin`, `/media` internally to `api`, `/drawio`
+     to the `drawio` container (draw.io embed same-origin, see section 2)
+     and `/mcp` to the `mcp` container (section 8).
+   - `api` (Fastify) — indexing, read/write API, webhooks, admin endpoints,
+     drift job, session sweeper.
+   - `postgres` — index (page content/search vector/edges), sessions,
+     provider tokens (encrypted), locks. Volume **`pg-data`**.
+   - `drawio` (self-hosted draw.io, phase 3e) — no persistent volume, purely
+     stateless.
+   - `mcp` (MCP server for AI agents, section 8) — stateless, no volume,
+     **no published port**; reachable only through `web` under `/mcp`.
 
-   **`pg-data` ist NICHT backup-kritisch im selben Sinn wie `forgejo-data`:**
-   der komplette Seiteninhalt (Text, HTML, Suchvektor, Kanten) ist reine
-   Ableitung aus dem Git-Repo und wird durch `POST /admin/reindex` bzw. den
-   Drift-Job aus Forgejo neu aufgebaut (Abschnitt 3). Ein Verlust von `pg-data`
-   bedeutet NUR: alle Sessions sind weg (Nutzer müssen sich neu einloggen —
-   Sessions sind laut `auth/sessions.ts` ausdrücklich „flüchtige Betriebsdaten"),
-   alle offenen Locks sind weg (unkritisch, TTL-basiert), und der Index ist
-   leer, bis ein Reindex läuft. Ein Backup von `pg-data` ist trotzdem sinnvoll
-   (spart die Reindex-Zeit + verschlüsselte Provider-Tokens der
-   Kontoverknüpfung „Forgejo/GitHub verbinden" müssten sonst neu verknüpft
-   werden), aber NICHT die einzige Quelle für irgendetwas.
+   **`pg-data` is NOT backup-critical in the same sense as `forgejo-data`:**
+   the complete page content (text, HTML, search vector, edges) is purely
+   derived from the Git repository and is rebuilt from Forgejo by
+   `POST /admin/reindex` or the drift job (section 3). Losing `pg-data` means
+   ONLY: all sessions are gone (users have to sign in again — according to
+   `auth/sessions.ts`, sessions are explicitly "flüchtige Betriebsdaten"
+   (volatile operational data)), all open locks are gone (not critical,
+   TTL-based), and the index is empty until a reindex runs. A backup of
+   `pg-data` still makes sense (it saves the reindex time, and the encrypted
+   provider tokens of the "Forgejo/GitHub verbinden" (connect Forgejo/GitHub)
+   account link would otherwise have to be linked again), but it is NOT the only
+   source of anything.
 
    **Bookmarks and recently opened pages** (`bookmarks`, `recent_pages`,
    migration 0016) also live only here. Losing `pg-data` loses them; there is
@@ -57,69 +59,69 @@ der Proxy selbst ist NICHT Teil dieser Compose-Stacks.
    same file goes back in with `PUT /api/me/theme` (`Content-Type:
    application/yaml`).
 
-## 2. Env-Referenz
+## 2. Environment reference
 
-Vollständig, gegen `apps/api/src/server.ts` (+ `spaces/config.ts`, dorthin
-gereicht) verifiziert — jede `F451_*`-Lesestelle im Code hat eine Zeile unten.
-Web-seitig gibt es genau EINE `NEXT_PUBLIC_*`-Variable (grep über
-`apps/web/{src,middleware.ts,lib}`).
+Complete, verified against `apps/api/src/server.ts` (+ `spaces/config.ts`, to
+which values are passed on) — every place in the code that reads an `F451_*`
+variable has a row below. On the web side there is exactly ONE `NEXT_PUBLIC_*`
+variable (grep over `apps/web/{src,middleware.ts,lib}`).
 
-### API (`deploy/wiki/docker-compose.yml`, Service `api`)
+### API (`deploy/wiki/docker-compose.yml`, service `api`)
 
-| Variable | Pflicht | Default | Wirkung |
+| Variable | Required | Default | Effect |
 |---|---|---|---|
-| `DATABASE_URL` | ja (fest im Compose gesetzt, kein Allowlist-Eintrag nötig) | — | Postgres-Verbindung. Ohne sie: `/readyz` → 503, Webhook-/Admin-/Lese-/Schreib-Routen werden gar nicht registriert (Minimalmodus). |
-| `F451_SPACES` | nein | — (Minimalmodus) | JSON-Array konfigurierter Spaces. Fehlt sie, laufen nur `/healthz`/`/readyz`. |
-| `F451_FORGEJO_URL` | ja, wenn ein Space `provider:"forgejo"` nutzt ODER `F451_FORGEJO_OAUTH_CLIENT_ID` gesetzt ist | — | Basis-URL der Forgejo-Instanz (ohne `/api/v1`). EINE Quelle für Service-Account-Registry, Schreibrechte-Probe UND Nutzer-Provider-Factory. |
-| `F451_FORGEJO_TOKEN` | ja, wenn ein Space `provider:"forgejo"` nutzt | — | Service-Account-Token (Indexer liest/schreibt nie als Nutzer). |
-| `F451_GITHUB_TOKEN` | ja, wenn ein Space `provider:"github"` nutzt | — | Service-Account-Token für die GitHub-API. |
-| `F451_WEBHOOK_SECRET_FORGEJO` | nein, aber ohne sie schlägt JEDE Forgejo-Webhook-Signaturprüfung fehl (401) | — | HMAC-Secret, muss mit dem im Forgejo-Repo hinterlegten Secret übereinstimmen. |
-| `F451_WEBHOOK_SECRET_GITHUB` | nein, analog | — | HMAC-Secret für GitHub-Webhooks. |
-| `F451_ADMIN_TOKEN` | nein, aber ohne sie sind `POST /admin/reindex` UND `GET /admin/status` fail-closed (503) deaktiviert | — | Bearer-Token für beide Admin-Endpunkte (dasselbe Gate). In Produktion praktisch Pflicht (Restore-Prozedur Abschnitt 3 braucht ihn). |
-| `F451_GLOBAL_TEMPLATES` | nein | — | JSON-Objekt `{"provider","owner","repo"}` — providerweites Zusatz-Vorlagen-Repo. |
+| `DATABASE_URL` | yes (set directly in the Compose file, no allow-list entry needed) | — | Postgres connection. Without it: `/readyz` → 503, webhook/admin/read/write routes are not registered at all (minimal mode). |
+| `F451_SPACES` | no | — (minimal mode) | JSON array of configured spaces. If it is missing, only `/healthz`/`/readyz` run. |
+| `F451_FORGEJO_URL` | yes, if a space uses `provider:"forgejo"` OR `F451_FORGEJO_OAUTH_CLIENT_ID` is set | — | Base URL of the Forgejo instance (without `/api/v1`). ONE source for the service account registry, the write permission probe AND the user provider factory. |
+| `F451_FORGEJO_TOKEN` | yes, if a space uses `provider:"forgejo"` | — | Service account token (the indexer never reads/writes as a user). |
+| `F451_GITHUB_TOKEN` | yes, if a space uses `provider:"github"` | — | Service account token for the GitHub API. |
+| `F451_WEBHOOK_SECRET_FORGEJO` | no, but without it EVERY Forgejo webhook signature check fails (401) | — | HMAC secret, must match the secret stored in the Forgejo repository. |
+| `F451_WEBHOOK_SECRET_GITHUB` | no, likewise | — | HMAC secret for GitHub webhooks. |
+| `F451_ADMIN_TOKEN` | no, but without it `POST /admin/reindex` AND `GET /admin/status` are disabled fail-closed (503) | — | Bearer token for both admin endpoints (the same gate). Practically mandatory in production (the restore procedure in section 3 needs it). |
+| `F451_GLOBAL_TEMPLATES` | no | — | JSON object `{"provider","owner","repo"}` — additional provider-wide template repository. |
 | `F451_INSTANCE_CONFIG` | no | — (no instance theme, the built-in default applies) | JSON object `{"provider","owner","repo"}` — instance repo holding `_meta/theme.yaml`; may name the same repo as `F451_GLOBAL_TEMPLATES`. Its provider must also be used by a space in `F451_SPACES` (service-account registry). |
-| `F451_OIDC_ISSUER` | nein | — (Auth deaktiviert, außer `F451_GITHUB_LOGIN=1` ist gesetzt) | Gesetzt = Auth aktiv (`/api/*`, `/admin/*`, `/media/*` erfordern Session). **Ohne sie UND ohne `F451_GITHUB_LOGIN=1` ist die gesamte API ungeschützt** — in Produktion praktisch Pflicht (mindestens eine der beiden). |
-| `F451_TOKEN_KEY` | ja, wenn `F451_OIDC_ISSUER` ODER `F451_GITHUB_LOGIN=1` gesetzt (sonst Fail-Fast beim Start) | — | 32 Byte base64 (`openssl rand -base64 32`), AES-256-GCM-Schlüssel für Provider-Tokens. |
-| `F451_OIDC_CLIENT_ID` | ja, wenn `F451_OIDC_ISSUER` gesetzt | — | Entra-App-Registrierung, Client-Id. |
-| `F451_OIDC_CLIENT_SECRET` | ja, wenn `F451_OIDC_ISSUER` gesetzt | — | Entra-App-Registrierung, Client-Secret. |
-| `F451_OIDC_REDIRECT_URL` | ja, wenn `F451_OIDC_ISSUER` gesetzt | — | `https://<api-host>/auth/callback`, exakt wie bei Entra hinterlegt. |
-| `F451_OIDC_PROVIDER_NAME` | nein | — | Name on the sign-in button (`Sign in with <name>`), e.g. `Microsoft Entra`, `Forgejo`. Unset → neutral `Sign in`. |
-| `F451_SIGNIN_NOTE` | nein | — | Plain-text note under the sign-in buttons (e.g. demo credentials); `\n` becomes a line break. |
-| `F451_INSECURE_COOKIES` | nein | `0` (aus) | `1` deaktiviert `secure` auf Session-/Transaktions-Cookies. **Nur lokale HTTP-Entwicklung — in Produktion NICHT setzen.** |
-| `F451_COOKIE_PREFIX` | nein | `f451` | Prefix of the auth cookie names (`<prefix>_session`, `_oidc_tx`, `_connect_tx`). Set a different value per instance when two stacks run on the same host — browsers do not separate cookies by port. |
-| `F451_OIDC_ALLOW_INSECURE` | nein | Wert von `F451_INSECURE_COOKIES` | `1` erlaubt http-Issuer bei der OIDC-Discovery, unabhängig vom Cookie-Modus. **In Produktion NICHT setzen** (Entra spricht ohnehin nur HTTPS). |
-| `F451_FORGEJO_OAUTH_CLIENT_ID` / `_SECRET` | nein (Paar) | — (Verknüpfung deaktiviert) | Aktiviert „Forgejo verbinden". Braucht zusätzlich `F451_FORGEJO_URL`. |
-| `F451_GITHUB_OAUTH_CLIENT_ID` / `_SECRET` | nein (Paar) | — (Verknüpfung deaktiviert) | Aktiviert „GitHub verbinden". Mit `F451_GITHUB_LOGIN=1` doppelt dieselbe App als Sign-in-App — die Authorization-callback-URL muss dann `https://<api-host>/auth/` erlauben (deckt sowohl `/auth/github/callback` als auch `/auth/connect/github/callback` ab). |
-| `F451_GITHUB_LOGIN` | nein | `0` (aus) | `1` aktiviert „Sign in with GitHub" (#8) — braucht zusätzlich `F451_GITHUB_OAUTH_CLIENT_ID`/`_SECRET` (Fail-Fast, wenn nur `F451_GITHUB_LOGIN=1` gesetzt ist) und `F451_TOKEN_KEY`, auch OHNE `F451_OIDC_ISSUER` (GitHub-only-Instanzen). Der angemeldete Account wird sofort als GitHub-Verknüpfung übernommen — kein separater „GitHub verbinden"-Schritt nötig. |
-| `F451_MAX_UPLOAD_MB` | nein | `10` | Größenlimit (MiB) für Media-Uploads in Entwürfe. |
+| `F451_OIDC_ISSUER` | no | — (auth disabled, unless `F451_GITHUB_LOGIN=1` is set) | Set = auth active (`/api/*`, `/admin/*`, `/media/*` require a session). **Without it AND without `F451_GITHUB_LOGIN=1`, the whole API is unprotected** — practically mandatory in production (at least one of the two). |
+| `F451_TOKEN_KEY` | yes, if `F451_OIDC_ISSUER` OR `F451_GITHUB_LOGIN=1` is set (otherwise fail-fast at startup) | — | 32 bytes base64 (`openssl rand -base64 32`), AES-256-GCM key for provider tokens. |
+| `F451_OIDC_CLIENT_ID` | yes, if `F451_OIDC_ISSUER` is set | — | Entra app registration, client ID. |
+| `F451_OIDC_CLIENT_SECRET` | yes, if `F451_OIDC_ISSUER` is set | — | Entra app registration, client secret. |
+| `F451_OIDC_REDIRECT_URL` | yes, if `F451_OIDC_ISSUER` is set | — | `https://<api-host>/auth/callback`, exactly as registered in Entra. |
+| `F451_OIDC_PROVIDER_NAME` | no | — | Name on the sign-in button (`Sign in with <name>`), e.g. `Microsoft Entra`, `Forgejo`. Unset → neutral `Sign in`. |
+| `F451_SIGNIN_NOTE` | no | — | Plain-text note under the sign-in buttons (e.g. demo credentials); `\n` becomes a line break. |
+| `F451_INSECURE_COOKIES` | no | `0` (off) | `1` disables `secure` on session/transaction cookies. **Local HTTP development only — do NOT set in production.** |
+| `F451_COOKIE_PREFIX` | no | `f451` | Prefix of the auth cookie names (`<prefix>_session`, `_oidc_tx`, `_connect_tx`). Set a different value per instance when two stacks run on the same host — browsers do not separate cookies by port. |
+| `F451_OIDC_ALLOW_INSECURE` | no | value of `F451_INSECURE_COOKIES` | `1` allows an http issuer in OIDC discovery, independently of the cookie mode. **Do NOT set in production** (Entra only speaks HTTPS anyway). |
+| `F451_FORGEJO_OAUTH_CLIENT_ID` / `_SECRET` | no (pair) | — (linking disabled) | Enables "Forgejo verbinden" (connect Forgejo). Additionally needs `F451_FORGEJO_URL`. |
+| `F451_GITHUB_OAUTH_CLIENT_ID` / `_SECRET` | no (pair) | — (linking disabled) | Enables "GitHub verbinden" (connect GitHub). With `F451_GITHUB_LOGIN=1` the same app doubles as the sign-in app — the authorization callback URL must then allow `https://<api-host>/auth/` (covers both `/auth/github/callback` and `/auth/connect/github/callback`). |
+| `F451_GITHUB_LOGIN` | no | `0` (off) | `1` enables "Sign in with GitHub" (#8) — additionally needs `F451_GITHUB_OAUTH_CLIENT_ID`/`_SECRET` (fail-fast if only `F451_GITHUB_LOGIN=1` is set) and `F451_TOKEN_KEY`, even WITHOUT `F451_OIDC_ISSUER` (GitHub-only instances). The signed-in account is immediately adopted as the GitHub link — no separate "GitHub verbinden" (connect GitHub) step needed. |
+| `F451_MAX_UPLOAD_MB` | no | `10` | Size limit (MiB) for media uploads into drafts. |
 | `F451_IMPORT_BOOKSTACK_URLS` | no | — (feature off) | Comma-separated base URLs of the BookStack instances the API may contact for import/export from the web UI (operator allow-list; anything else is rejected with 400). Empty or unset keeps the feature off and hides the sidebar entry. See `docs/import-export.md`. |
 | `F451_IMPORT_MAX_UPLOAD_MB` | no | `200` | Size limit (MiB) for the ZIP upload of the file import (Markdown folder, Obsidian vault) in the web UI; larger files answer 413. No allow-list is needed: the upload fetches no remote address. See `docs/import-export.md`. |
 | `F451_CONVERT_URL` | no | — (Office import off) | Base URL of the convert service (e.g. `http://convert:8080`, internal network only). Set → the file import offers "Office files" (Word, PowerPoint, Excel); unset or empty → the format is hidden and `format=office` answers 400. The `convert` service itself reads `CONVERT_QUEUE`, `CONVERT_TIMEOUT_S`, `CONVERT_MAX_TIMEOUT_S` and `CONVERT_MAX_MB` — see "Convert service" below. |
-| `F451_RATE_LIMIT_AUTH_MAX` | nein | `10` | Anfragen/Minute PRO Auth-Route und Client-IP (6 Routen, je EIGENER Zähler — kein Gesamtbudget). |
-| `F451_RATE_LIMIT_SEARCH_MAX` | nein | `60` | Anfragen/Minute für `GET /api/search` pro Client-IP; Aufrufe mit API-Token zählen pro Nutzer. |
-| `F451_RATE_LIMIT_API_TOKEN_MAX` | nein | `300` | Anfragen/Minute für alle Aufrufe mit API-Token (`/api`, `/media`), pro Nutzer über alle seine Tokens. Überschreitung → 429 mit `Retry-After`. |
+| `F451_RATE_LIMIT_AUTH_MAX` | no | `10` | Requests/minute PER auth route and client IP (6 routes, each with its OWN counter — no overall budget). |
+| `F451_RATE_LIMIT_SEARCH_MAX` | no | `60` | Requests/minute for `GET /api/search` per client IP; calls with an API token are counted per user. |
+| `F451_RATE_LIMIT_API_TOKEN_MAX` | no | `300` | Requests/minute for all calls with an API token (`/api`, `/media`), per user across all of their tokens. Exceeding it → 429 with `Retry-After`. |
 | `F451_RATE_LIMIT_MCP_MAX` | no | `300` | Read by the `mcp` service: requests per minute and client IP to `/mcp`, with or without a valid token (429 with `Retry-After`). The client IP comes from `F451_TRUST_PROXY`, which `mcp` reads as well; agents behind one shared address share the counter. |
-| `F451_TRUST_PROXY` | nein, aber siehe Warnung unten | — (kein Proxy vertraut) | Anzahl vertrauter Reverse-Proxy-Hops für `X-Forwarded-For` (Zahl `n`) oder `true` (NUR exotische Setups, siehe unten). Steuert, welche IP als Client-IP für die Rate-Limits gilt. |
-| `F451_PUBLIC_BASE_URL` | in Produktion: ja | — (Host-Header-Fallback) | Öffentliche Basis-URL (Schema+Host, ohne Pfad) — Basis der OAuth-`redirect_uri` UND „eigene Origin" des CSRF-Origin-Checks. **Fehlkonfiguration blockiert ALLE mutierenden Browser-Requests mit 403.** |
+| `F451_TRUST_PROXY` | no, but see the warning below | — (no proxy trusted) | Number of trusted reverse proxy hops for `X-Forwarded-For` (a number `n`) or `true` (ONLY for exotic setups, see below). Controls which IP counts as the client IP for the rate limits. |
+| `F451_PUBLIC_BASE_URL` | in production: yes | — (Host header fallback) | Public base URL (scheme+host, without path) — basis of the OAuth `redirect_uri` AND the "own origin" of the CSRF origin check. **A misconfiguration blocks ALL mutating browser requests with 403.** |
 
-**`F451_TRUST_PROXY` — Hop-Zahl hängt von der REALEN Proxy-Kette ab, nicht vom
-Compose-Deployment allein:** dieses Compose-Deployment terminiert TLS nicht
-selbst — ein externer Reverse Proxy (Caddy/Traefik) reicht Requests an `web`
-weiter, `web` wiederum proxyt `/api`/`/auth`/`/admin`/`/media` intern an `api`
-(Next.js-Rewrite). Es gibt daher zwei mögliche Ketten:
-- **Caddy → `api` direkt** (falls der externe Proxy die API-Pfade OHNE Umweg
-  über `web` an `api:3001` weiterleitet): **1** Hop.
-- **Caddy → `web` → `api`** (Next.js proxyt intern, das ist der
-  Standardfall bei diesem Stack): korrekt ist **1**, WENN der interne
-  `web`→`api`-Proxy-Schritt `X-Forwarded-For` unverändert vom externen Proxy
-  durchreicht (Next.js tut das bei einfachen Rewrites i. d. R.), oder **2**,
-  WENN `web` selbst eine eigene `X-Forwarded-For`-Kopfzeile anhängt (dann
-  zählt der externe UND der interne Hop separat). **Vor Produktivbetrieb
-  manuell verifizieren:** einen Request mit einer gefälschten
-  `X-Forwarded-For`-Kopfzeile durch die komplette Kette schicken und prüfen,
-  ob `req.ip` in den Logs die ECHTE Client-IP zeigt (korrekte Hop-Zahl) oder
-  die gefälschte (Hop-Zahl zu hoch — Rate-Limits umgehbar) bzw. immer dieselbe
-  Proxy-IP (Hop-Zahl zu niedrig — Rate-Limits treffen alle Nutzer gemeinsam).
+**`F451_TRUST_PROXY` — the hop count depends on the REAL proxy chain, not on the
+Compose deployment alone:** this Compose deployment does not terminate TLS
+itself — an external reverse proxy (Caddy/Traefik) passes requests on to `web`,
+and `web` in turn proxies `/api`/`/auth`/`/admin`/`/media` internally to `api`
+(Next.js rewrite). There are therefore two possible chains:
+- **Caddy → `api` directly** (if the external proxy forwards the API paths to
+  `api:3001` WITHOUT the detour through `web`): **1** hop.
+- **Caddy → `web` → `api`** (Next.js proxies internally, this is the default
+  case with this stack): the correct value is **1** IF the internal
+  `web`→`api` proxy step passes `X-Forwarded-For` through unchanged from the
+  external proxy (Next.js usually does this for simple rewrites), or **2** IF
+  `web` itself appends its own `X-Forwarded-For` header (then the external AND
+  the internal hop count separately). **Verify manually before going into
+  production:** send a request with a forged `X-Forwarded-For` header through
+  the complete chain and check whether `req.ip` in the logs shows the REAL
+  client IP (correct hop count) or the forged one (hop count too high — rate
+  limits can be bypassed) or always the same proxy IP (hop count too low — rate
+  limits hit all users together).
 
 ### Convert service (`deploy/wiki/docker-compose.yml`, service `convert`)
 
@@ -137,12 +139,12 @@ Memory is capped at 1 GB (`mem_limit: 1g`); conversions run one at a time.
 | `CONVERT_MAX_TIMEOUT_S` | `600` | Upper bound for the `timeout` a caller may ask for. |
 | `CONVERT_MAX_MB` | `200` | Request body limit; larger files answer 413. |
 
-### Web (`deploy/wiki/docker-compose.yml`, Service `web`, Laufzeit)
+### Web (`deploy/wiki/docker-compose.yml`, service `web`, runtime)
 
-| Variable | Pflicht | Default | Bedeutung |
+| Variable | Required | Default | Meaning |
 |---|---|---|---|
-| `F451_IMPRINT_URL`, `F451_PRIVACY_URL` | nein (für öffentliche Instanzen in DE faktisch ja) | — | Links to the legal notice and privacy policy, shown next to the attribution notice on every page including sign-in. |
-| `F451_CUSTOM_STYLESHEET` | nein | — | Same-origin path of an extra stylesheet loaded after f451's own CSS (base colour/font tokens, self-hosted `@font-face`). Serve it from the reverse proxy; example `deploy/demo/theme/`. |
+| `F451_IMPRINT_URL`, `F451_PRIVACY_URL` | no (in practice yes for public instances in Germany) | — | Links to the legal notice and privacy policy, shown next to the attribution notice on every page including sign-in. |
+| `F451_CUSTOM_STYLESHEET` | no | — | Same-origin path of an extra stylesheet loaded after f451's own CSS (base colour/font tokens, self-hosted `@font-face`). Serve it from the reverse proxy; example `deploy/demo/theme/`. |
 
 **Operator stylesheet vs. theme stylesheet.** `F451_CUSTOM_STYLESHEET` is the
 operator's file: a path on your own host, delivered by the reverse proxy,
@@ -156,552 +158,544 @@ the instance's, then the space's, so the repository files win. If a theme
 stylesheet breaks the settings page, open it with `?ohne-stylesheet`. Details:
 Admin Guide, page *Theming*.
 
-### Web (`deploy/wiki/docker-compose.yml`, Service `web`, BUILD-Zeit)
+### Web (`deploy/wiki/docker-compose.yml`, service `web`, BUILD time)
 
-| Variable | Pflicht | Default | Wirkung |
+| Variable | Required | Default | Effect |
 |---|---|---|---|
-| `API_URL` | nein (nicht `F451_`/`NEXT_PUBLIC_`, hier der Vollständigkeit halber) | `http://api:3001` | Next-Standalone-Build-Ziel für Server-seitige API-Aufrufe. Wird zur BUILD-Zeit eingebrannt — Laufzeit-Änderung wirkungslos. |
-| `DRAWIO_INTERNAL_URL` | nein | `http://drawio:8080` | Interner Docker-Netzwerkname des `drawio`-Containers, an den der Next-Rewrite `/drawio/:path*` proxyt (`apps/web/next.config.ts`). Wie `API_URL` zur BUILD-Zeit in die Rewrite-Regeln gebacken (und als Laufzeit-env gespiegelt). Analog zu `API_URL` der INTERNE Name, weil der Next-Server (nicht der Browser) die Verbindung aufbaut. |
-| `NEXT_PUBLIC_DRAWIO_URL` | nein | *(leer → relativer Proxy-Pfad `/drawio`)* | **Standardfall: NICHT setzen.** Dann liefert `drawioBaseUrl()` die RELATIVE URL `/drawio`, der draw.io-Embed lädt SAME-ORIGIN über den `/drawio`-Rewrite (oben) — funktioniert über JEDE Deployment-URL ohne Rebuild und ohne Host-IP, und die CSP kommt mit `frame-src 'self'` aus. **Nur setzen**, um den Proxy zu umgehen und den Editor gegen eine ABSOLUTE draw.io-Origin laufen zu lassen (z. B. `https://embed.diagrams.net` oder eine externe Instanz). Dann gilt: BUILD-Zeit-Konfiguration (ins Client-Bundle gebacken); der Wert muss die vom BROWSER erreichbare draw.io-Adresse sein (NICHT `localhost`, wenn der Browser auf einem anderen Rechner als der Docker-Host läuft); er fließt zugleich in die `frame-src`-CSP (`apps/web/middleware.ts`) ein und muss zu `drawioBaseUrl()` konsistent bleiben — ein späteres Ändern ohne Neu-Build hält die alte URL in Bundle UND CSP. |
+| `API_URL` | no (not `F451_`/`NEXT_PUBLIC_`, listed here for completeness) | `http://api:3001` | Target of the Next standalone build for server-side API calls. Baked in at BUILD time — changing it at runtime has no effect. |
+| `DRAWIO_INTERNAL_URL` | no | `http://drawio:8080` | Internal Docker network name of the `drawio` container, to which the Next rewrite `/drawio/:path*` proxies (`apps/web/next.config.ts`). Like `API_URL`, baked into the rewrite rules at BUILD time (and mirrored as a runtime env). As with `API_URL`, this is the INTERNAL name, because the Next server (not the browser) opens the connection. |
+| `NEXT_PUBLIC_DRAWIO_URL` | no | *(empty → relative proxy path `/drawio`)* | **Default case: do NOT set.** Then `drawioBaseUrl()` returns the RELATIVE URL `/drawio` and the draw.io embed loads SAME-ORIGIN through the `/drawio` rewrite (above) — this works through ANY deployment URL without a rebuild and without a host IP, and the CSP gets by with `frame-src 'self'`. **Only set it** to bypass the proxy and run the editor against an ABSOLUTE draw.io origin (e.g. `https://embed.diagrams.net` or an external instance). In that case: it is BUILD-time configuration (baked into the client bundle); the value must be the draw.io address reachable by the BROWSER (NOT `localhost` if the browser runs on a different machine than the Docker host); it also goes into the `frame-src` CSP (`apps/web/middleware.ts`) and must stay consistent with `drawioBaseUrl()` — changing it later without a rebuild keeps the old URL in the bundle AND the CSP. |
 
-## 3. Restore-Prozedur
+## 3. Restore procedure
 
-Nach Totalverlust (Spec §8): der Index ist reine Ableitung aus Forgejo, NUR
-`forgejo-data` muss aus einem Backup zurückgespielt werden.
+After total loss (spec §8): the index is purely derived from Forgejo, ONLY
+`forgejo-data` has to be restored from a backup.
 
-1. **Beide Stacks stoppen** (falls noch laufend):
+1. **Stop both stacks** (if still running):
    ```bash
    docker compose -f deploy/wiki/docker-compose.yml down
    docker compose -f deploy/git/docker-compose.yml down
    ```
-2. **`forgejo-data` aus dem Backup zurückspielen** — Volume-Inhalt 1:1
-   wiederherstellen (Backup-Werkzeug/Ablage sind hier bewusst nicht
-   vorgeschrieben — Spec §8 fordert nur, dass DIESES Volume gesichert wird,
-   nicht WIE). Beispiel mit einem Tar-Backup:
+2. **Restore `forgejo-data` from the backup** — restore the volume content 1:1
+   (the backup tool and storage location are deliberately not prescribed here —
+   spec §8 only requires that THIS volume is backed up, not HOW). Example with a
+   tar backup:
    ```bash
    docker volume create git_forgejo-data
-   docker run --rm -v git_forgejo-data:/data -v /pfad/zum/backup:/backup \
+   docker run --rm -v git_forgejo-data:/data -v /path/to/backup:/backup \
      alpine sh -c "cd /data && tar xzf /backup/forgejo-data.tar.gz"
    ```
-3. **Git-Stack starten, Forgejo gesund abwarten:**
+3. **Start the Git stack and wait until Forgejo is healthy:**
    ```bash
    docker compose -f deploy/git/docker-compose.yml up -d
    docker compose -f deploy/git/docker-compose.yml ps   # forgejo: healthy
    ```
-4. **Wiki-Stack starten** (Postgres startet leer — kein Problem, siehe
-   Abschnitt 1; `server.ts` führt beim Start KEINE automatische Migration
-   durch, daher vorher explizit migrieren — das Produktions-Image enthält
-   dafür den kompilierten Migrationslauf `dist/db/migrate-cli.js`, nicht das
-   `pnpm db:migrate`-Skript aus der Entwicklung, das auf `tsx`
-   [Dev-Dependency, nicht im Image] angewiesen ist):
+4. **Start the wiki stack** (Postgres starts empty — no problem, see section 1;
+   `server.ts` does NOT migrate automatically at startup, so migrate explicitly
+   first — for this the production image contains the compiled migration runner
+   `dist/db/migrate-cli.js`, not the `pnpm db:migrate` script from development,
+   which depends on `tsx` [dev dependency, not in the image]):
    ```bash
    docker compose -f deploy/wiki/docker-compose.yml up -d postgres
    docker compose -f deploy/wiki/docker-compose.yml run --rm api node dist/db/migrate-cli.js
    docker compose -f deploy/wiki/docker-compose.yml up -d
    docker compose -f deploy/wiki/docker-compose.yml ps   # api/web: healthy
    ```
-   **Dieser Migrationslauf ist kein reiner Restore-Schritt** — er muss nach
-   JEDEM Update des `api`-Images ausgeführt werden (bevor die neuen Container
-   den Traffic übernehmen), weil er alle noch nicht angewendeten Migrationen
-   in einem Rutsch nachzieht. Aktuell u. a. relevant: `0005` (`pages.last_author`,
-   Metadaten-Feature „zuletzt geändert von") und `0006` (`pages.order_key`,
-   Baum-Umsortierung) — beide werden von genau diesem Kommando mit abgedeckt,
-   keine gesonderte Aktion nötig.
-5. **Einmaliger ID-Backfill nach diesem Update** — siehe Abschnitt 3a. Dieser
-   Schritt gehört NICHT zur eigentlichen Restore-Prozedur (er hängt am
-   Feature-Rollout „stabile Seiten-Id", nicht am Datenverlust), ist aber nach
-   einem Restore auf einen Stand VOR diesem Feature genauso einmalig
-   nachzuholen wie bei jedem anderen Deployment dieses Updates.
-6. **Vollständigen Reindex aller Spaces anstoßen** — der Index ist nach dem
-   Neustart leer (frische DB), `GET /api/pages/...` liefert bis dahin 404. Der
-   Drift-Job holt das zwar automatisch binnen 5 Minuten nach (Abschnitt 4b),
-   aber nach einem Restore sollte NICHT gewartet werden:
+   **This migration run is not just a restore step** — it has to be run after
+   EVERY update of the `api` image (before the new containers take over the
+   traffic), because it applies all not yet applied migrations in one go.
+   Currently relevant among others: `0005` (`pages.last_author`, metadata
+   feature "last changed by") and `0006` (`pages.order_key`, tree reordering) —
+   both are covered by exactly this command, no separate action needed.
+5. **One-time ID backfill after this update** — see section 3a. This step is
+   NOT part of the actual restore procedure (it belongs to the rollout of the
+   "stable page id" feature, not to the data loss), but after a restore to a
+   state from BEFORE this feature it has to be done once, just as with any other
+   deployment of this update.
+6. **Trigger a full reindex of all spaces** — after the restart the index is
+   empty (fresh database), and `GET /api/pages/...` returns 404 until then. The
+   drift job does catch this up automatically within 5 minutes (section 4b),
+   but after a restore you should NOT wait:
    ```bash
    curl -X POST https://<api-host>/admin/reindex \
      -H "Authorization: Bearer $F451_ADMIN_TOKEN" \
      -H 'Content-Type: application/json' \
      -d '{}'
    ```
-   `$F451_ADMIN_TOKEN` ist der Wert aus `.env` (Abschnitt 2) — ohne korrektes
-   Bearer-Token antwortet der Endpunkt mit 401 (falsches Token) oder 503
-   (Token gar nicht konfiguriert, Fail-Closed). Die Antwort ist ein
-   Teilbericht je Space (`[{space, report}|{space, error}]`, siehe
-   `apps/api/README.md` Abschnitt „Reindexierung") — `200`, wenn mindestens
-   ein Space erfolgreich war, `502` nur wenn ALLE angefragten Spaces
-   scheitern (dann `GET /admin/status` UND die API-Logs prüfen, Abschnitt 5).
-7. **Verifizieren:** `GET /api/spaces` liefert die konfigurierten Spaces,
-   eine bekannte Seite ist über `GET /api/pages/:id` lesbar, `GET
-   /admin/status` zeigt `counters.indexerErrors: 0` für den gerade
-   gelaufenen Reindex (> 0 heißt: mindestens eine Datei konnte nicht gelesen
-   werden — Provider-/Netzwerkproblem, erneut reindexieren). Zusätzlich prüfen:
-   `report.idConflicts` jedes Space sollte leer sein (Issue #7) — ein Eintrag
-   `{id, path, ownerSpace}` heißt, diese Seite trägt im Frontmatter dieselbe
-   `id` wie eine bereits einem ANDEREN Space gehörende Seite; Ids sind
-   instanzweit gedacht (nicht nur je Space), Seiten-`id`s aus unterschiedlichen
-   Spaces dürfen sich also nie überschneiden. Der Indexer übernimmt eine so
-   kollidierende Seite NICHT (der zuerst indexierte Space bleibt Eigentümer,
-   `pagesWithErrors` zählt den Konflikt mit) — betroffen ist nur die
-   nachrückende Seite, sie fehlt so lange im Index, bis die `id` im Frontmatter
-   von Hand korrigiert wird (kein automatischer Reparaturpfad, da nicht
-   entscheidbar, welche der beiden Seiten die „richtige" Id behalten soll).
+   `$F451_ADMIN_TOKEN` is the value from `.env` (section 2) — without a correct
+   bearer token the endpoint answers 401 (wrong token) or 503 (token not
+   configured at all, fail-closed). The response is a partial report per space
+   (`[{space, report}|{space, error}]`, see `apps/api/README.md`, section
+   "Reindexierung" (reindexing)) — `200` if at least one space succeeded, `502`
+   only if ALL requested spaces fail (then check `GET /admin/status` AND the API
+   logs, section 5).
+7. **Verify:** `GET /api/spaces` returns the configured spaces, a known page is
+   readable through `GET /api/pages/:id`, `GET /admin/status` shows
+   `counters.indexerErrors: 0` for the reindex that just ran (> 0 means: at
+   least one file could not be read — provider/network problem, reindex again).
+   Also check: `report.idConflicts` of every space should be empty (issue #7) —
+   an entry `{id, path, ownerSpace}` means that this page carries the same `id`
+   in its frontmatter as a page that already belongs to ANOTHER space; ids are
+   meant to be instance-wide (not just per space), so page `id`s from different
+   spaces must never overlap. The indexer does NOT take over a page that
+   collides like this (the space indexed first stays the owner,
+   `pagesWithErrors` counts the conflict too) — only the later page is affected,
+   it is missing from the index until the `id` in the frontmatter is corrected
+   by hand (there is no automatic repair path, because it cannot be decided
+   which of the two pages should keep the "right" id).
 
-Sessions/Provider-Verknüpfungen sind NICHT Teil dieser Prozedur (Abschnitt 1)
-— Nutzer melden sich nach einem `pg-data`-Verlust einmalig neu an und
-verknüpfen ggf. ihr Forgejo-/GitHub-Konto erneut.
+Sessions/provider links are NOT part of this procedure (section 1) — after
+losing `pg-data`, users sign in again once and, if needed, link their
+Forgejo/GitHub account again.
 
-## 3a. Einmaliger ID-Backfill (Pflichtschritt nach diesem Update)
+## 3a. One-time ID backfill (mandatory step after this update)
 
-Phase 3.1 („stabile Seiten-Id") gibt jeder Seite eine unveränderliche
-Frontmatter-`id` (Format `p-<10-stelliges base36>`) — Voraussetzung dafür,
-dass Verschieben/Umbenennen (Phase 3.2) laufende Entwürfe/Sperren nicht
-abreißt und alte URLs auf die neue umgeleitet werden. Bestandsseiten, die vor
-diesem Update geschrieben wurden, haben noch KEINE `id` im Frontmatter — dafür
-gibt es den Backfill.
+Phase 3.1 ("stable page id") gives every page an immutable frontmatter `id`
+(format `p-<10-character base36>`) — a prerequisite for moving/renaming
+(phase 3.2) not tearing off running drafts/locks and for old URLs being
+redirected to the new one. Existing pages that were written before this update
+do NOT yet have an `id` in their frontmatter — that is what the backfill is for.
 
-**Wann:** EINMALIG nach dem Ausrollen dieses Updates (wie eine Datenmigration,
-nicht wiederkehrend) — nachdem der neue Wiki-Stack läuft (s. Abschnitt 3,
-Schritt 4/5). Pro Space einzeln oder für alle Spaces in einem Rutsch.
+**When:** ONCE after rolling out this update (like a data migration, not
+recurring) — after the new wiki stack is running (see section 3, step 4/5). Per
+space individually or for all spaces in one go.
 
-**Wie:**
+**How:**
 ```bash
 curl -X POST https://<api-host>/admin/backfill-ids \
   -H "Authorization: Bearer $F451_ADMIN_TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{}'                          # alle Spaces
-# oder gezielt EIN Space:
+  -d '{}'                          # all spaces
+# or ONE specific space:
 curl -X POST https://<api-host>/admin/backfill-ids \
   -H "Authorization: Bearer $F451_ADMIN_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"space":"<space-id>"}'
 ```
-Braucht das Admin-Token (`F451_ADMIN_TOKEN`) UND — wie `POST /admin/reindex`
-— eine eingeloggte Session (dasselbe bekannte Verhalten, s. Issue #24: `/admin/*`
-verlangt bei aktivem OIDC zusätzlich zum Bearer-Token eine Session,
-`apps/api/test/admin-session-gate.test.ts`). Ein reiner Bearer-Aufruf ohne
-Session (z. B. plain `curl` von außerhalb des Browsers) bekommt daher
-reproduzierbar `401` — den Aufruf im eingeloggten Admin-Kontext absetzen
-(z. B. per Browser-DevTools-Fetch mit vorhandenem Session-Cookie), nicht per
-reinem curl/Bearer.
+Needs the admin token (`F451_ADMIN_TOKEN`) AND — like `POST /admin/reindex` — a
+signed-in session (the same known behaviour, see issue #24: with OIDC active,
+`/admin/*` requires a session in addition to the bearer token,
+`apps/api/test/admin-session-gate.test.ts`). A bearer-only call without a
+session (e.g. plain `curl` from outside the browser) therefore reproducibly gets
+`401` — make the call in the context of a signed-in admin (e.g. with a fetch in
+the browser DevTools using the existing session cookie), not with plain
+curl/bearer.
 
-**Eigenschaften:**
-- **Idempotent** — gefahrlos mehrfach ausführbar. Seiten mit bereits
-  vorhandener `id` werden nie erneut angefasst (Antwort zählt sie nur unter
-  `alreadyHadId`).
-- Seiten mit offenem Entwurf-Branch oder aktiver Sperre werden übersprungen
-  (Antwort: `skipped`) und beim NÄCHSTEN Lauf automatisch nachgezogen, sobald
-  Entwurf/Sperre weg sind — kein manuelles Nacharbeiten nötig.
-- Nach dem Backfill wechseln die Seiten-URLs auf das stabile Format
-  `/wiki/<space>/p-<id>`; alte, pfadbasierte URLs werden automatisch dorthin
-  umgeleitet (keine kaputten Links/Lesezeichen).
+**Properties:**
+- **Idempotent** — safe to run several times. Pages that already have an `id`
+  are never touched again (the response only counts them under `alreadyHadId`).
+- Pages with an open draft branch or an active lock are skipped (response:
+  `skipped`) and are caught up automatically on the NEXT run as soon as the
+  draft/lock is gone — no manual rework needed.
+- After the backfill, page URLs switch to the stable format
+  `/wiki/<space>/p-<id>`; old, path-based URLs are automatically redirected
+  there (no broken links/bookmarks).
 
-## 3b. Einmaliger Reindex nach diesem Update (Issue #9, Alert-/YouTube-Beschriftungen)
+## 3b. One-time reindex after this update (issue #9, alert/YouTube labels)
 
-Callout-Titel (Hinweis/Tipp/Wichtig/Warnung/Achtung) und die YouTube-
-Abspiel-Beschriftung werden seit diesem Update NICHT mehr als fester
-deutscher Text ins gespeicherte HTML gerendert (`pages`-Tabelle) — sie folgen
-jetzt der UI-Sprache (de/en-Umschalter) und kommen erst beim Anzeigen per CSS
-herein (s. `packages/markdown/src/alerts.ts`, `render.ts`,
-`apps/web/app/layout.tsx`). Seiten, die VOR diesem Update zuletzt indexiert
-wurden, tragen den alten deutschen Text noch als echten Textknoten im
-gespeicherten HTML — eine CSS-`:empty`-Bedingung verhindert dabei zuverlässig
-eine DOPPELTE Anzeige (altes HTML zeigt weiterhin genau EINEN Titel, nur eben
-unabhängig von der gewählten UI-Sprache immer den deutschen). Erst ein
-einmaliger `POST /admin/reindex` (Kommando wie in Abschnitt 3, Schritt 6)
-rendert diese Seiten mit dem neuen, sprachneutralen HTML neu — danach folgt
-auch ihr Callout-/YouTube-Titel der UI-Sprache.
+Since this update, callout titles (Hinweis/Tipp/Wichtig/Warnung/Achtung (Note,
+Tip, Important, Warning, Caution)) and the YouTube play label are NO longer
+rendered as fixed German text into the stored HTML (`pages` table) — they now
+follow the UI language (de/en switch) and are only added via CSS at display time
+(see `packages/markdown/src/alerts.ts`, `render.ts`,
+`apps/web/app/layout.tsx`). Pages that were last indexed BEFORE this update
+still carry the old German text as a real text node in the stored HTML — a CSS
+`:empty` condition reliably prevents a DUPLICATE display (old HTML still shows
+exactly ONE title, just always the German one regardless of the selected UI
+language). Only a one-time `POST /admin/reindex` (command as in section 3,
+step 6) re-renders these pages with the new, language-neutral HTML — after that
+their callout/YouTube titles follow the UI language too.
 
-## 4. Störungs-Drehbuch
+## 4. Incident runbook
 
-Drei Szenarien aus Spec §9 („Lesen darf nie ausfallen, Schreiben darf nie
-still Daten verlieren"). Dies ist DOKUMENTATION des Erwartungsverhaltens mit
-manuellen Prüfschritten — seit Phase 4b Task 5 (Spec-§11-Abnahme) ist jedes
-der drei Szenarien zusätzlich automatisiert abgedeckt (s. jeweiliger Verweis
-unten); die manuellen Schritte bleiben als Betriebs-Referenz für Vor-Ort-
-Diagnose bestehen.
+Three scenarios from spec §9 ("reading must never fail, writing must never
+silently lose data"). This is DOCUMENTATION of the expected behaviour with
+manual check steps — since phase 4b task 5 (spec §11 acceptance), each of the
+three scenarios is also covered by automated tests (see the reference in each
+section below); the manual steps remain as an operations reference for on-site
+diagnosis.
 
-### (a) Forgejo gestoppt / nicht erreichbar
+### (a) Forgejo stopped / unreachable
 
-**Erwartungsverhalten (Spec §9):** Lesen läuft vollständig aus Index +
-gerendertem HTML weiter — die API braucht Forgejo für `GET`-Lese-Endpunkte
-NICHT (Seiteninhalt, Suche, Graph, Broken-Links kommen ausschließlich aus
-Postgres). Der Editor zeigt einen Fehlzustand, sobald ein schreibender
-Vorgang (Draft öffnen/speichern, Lock) tatsächlich den Provider braucht (4b:
-Autosave-Puffer im `localStorage`, noch nicht Teil dieses Tasks). Workflow-
-Aktionen (Review anfordern, Freigeben & mergen, Provider-Direktzugriffe)
-antworten mit `502` — kein stiller Fehlschlag.
+**Expected behaviour (spec §9):** reading continues entirely from the index +
+rendered HTML — the API does NOT need Forgejo for `GET` read endpoints (page
+content, search, graph and broken links come exclusively from Postgres). The
+editor shows an error state as soon as a write operation (opening/saving a
+draft, lock) actually needs the provider (4b: autosave buffer in
+`localStorage`, not yet part of this task). Workflow actions (request review,
+release & merge, direct provider access) answer with `502` — no silent failure.
 
-**Manuelle Prüfschritte:**
+**Manual check steps:**
 1. `docker compose -f deploy/git/docker-compose.yml stop forgejo`
-2. `GET /api/spaces/:space/tree` und `GET /api/pages/:id` einer bereits
-   indexierten Seite aufrufen → weiterhin `200` mit dem letzten indexierten
-   Stand.
-3. Im Web-UI eine Seite zum Bearbeiten öffnen (`POST
-   /api/pages/:id/draft` — der Autosave danach nutzt `PUT`) → Fehler, da der
-   Provider für Branch-Anlage/-Schreiben gebraucht wird (Provider-Fehler wird
-   zu `502` durchgereicht).
-4. `docker compose -f deploy/git/docker-compose.yml start forgejo` — Lesen
-   war währenddessen nie unterbrochen, Schreiben funktioniert sofort wieder.
+2. Call `GET /api/spaces/:space/tree` and `GET /api/pages/:id` for an already
+   indexed page → still `200` with the last indexed state.
+3. In the web UI, open a page for editing (`POST /api/pages/:id/draft` — the
+   autosave afterwards uses `PUT`) → error, because the provider is needed for
+   creating/writing the branch (the provider error is passed through as `502`).
+4. `docker compose -f deploy/git/docker-compose.yml start forgejo` — reading
+   was never interrupted in the meantime, writing works again immediately.
 
-**Automatisiert abgedeckt durch** `apps/api/test/provider-down.test.ts`
-(`GET /api/spaces/:space/tree` und `GET /api/pages/:id` bleiben bei
-Provider-Totalausfall `200`, `POST /api/pages/:id/draft` liefert `502
-{status,reason}`) sowie `apps/web/e2e/resilienz.spec.ts` Flow 1
-(Offline-Puffer + Nachschub im Editor, byte-exaktes Statusband).
+**Covered by automated tests in** `apps/api/test/provider-down.test.ts`
+(`GET /api/spaces/:space/tree` and `GET /api/pages/:id` stay `200` during a
+total provider outage, `POST /api/pages/:id/draft` returns `502
+{status,reason}`) and `apps/web/e2e/resilienz.spec.ts` flow 1 (offline buffer +
+catch-up in the editor, byte-exact status bar).
 
-### (b) Webhooks verworfen (z. B. Netzwerkproblem zwischen Forgejo und API)
+### (b) Webhooks dropped (e.g. network problem between Forgejo and the API)
 
-**Erwartungsverhalten (Spec §9):** der HEAD-Abgleich-Job (`checkDrift`, alle 5
-Minuten, `apps/api/src/server.ts`) vergleicht je Space den aktuellen
-`main`-HEAD-SHA mit dem zuletzt vollständig indexierten
-(`spaces.indexedHeadSha`) und stößt bei Abweichung automatisch einen
-Voll-Reindex an — ein verpasster Webhook heilt binnen 5 Minuten von selbst,
-ohne manuellen Eingriff.
+**Expected behaviour (spec §9):** the HEAD drift reconciliation job
+(`checkDrift`, every 5 minutes, `apps/api/src/server.ts`) compares, per space,
+the current `main` HEAD SHA with the one last fully indexed
+(`spaces.indexedHeadSha`) and automatically triggers a full reindex if they
+differ — a missed webhook heals by itself within 5 minutes, without manual
+intervention.
 
-**Beobachtbar über:**
-- Log-Zeile bei erkanntem Drift (Pino-JSON, `msg` enthält den Space —
-  `checkDrift` selbst loggt nicht direkt, aber der resultierende Reindex
-  läuft über denselben Pfad wie `POST /admin/reindex`; ein FEHLGESCHLAGENER
-  Abgleich eines Space loggt explizit: `drift: HEAD-Abgleich für Space
-  "<id>" fehlgeschlagen`, Level `warn`).
-- `GET /admin/status` — `counters.driftErrors` erhöht sich bei jedem
-  gescheiterten Abgleich EINES Space (Provider nicht erreichbar o. Ä.);
-  `counters.indexerErrors` erhöht sich, wenn ein vom Drift-Job ausgelöster
-  Reindex einzelne Dateien wegen eines IO-Fehlers überspringen musste.
+**Observable through:**
+- Log line when drift is detected (Pino JSON, `msg` contains the space —
+  `checkDrift` itself does not log directly, but the resulting reindex runs
+  through the same path as `POST /admin/reindex`; a FAILED drift reconciliation
+  of a space logs explicitly: `drift: HEAD-Abgleich für Space
+  "<id>" fehlgeschlagen` (drift: HEAD reconciliation for space failed), level
+  `warn`).
+- `GET /admin/status` — `counters.driftErrors` increases with every failed
+  reconciliation of ONE space (provider unreachable or similar);
+  `counters.indexerErrors` increases if a reindex triggered by the drift job
+  had to skip individual files because of an IO error.
 
-**Manuelle Prüfschritte:**
-1. Eine Seite direkt in Forgejo ändern, OHNE dass die API einen Webhook
-   dafür erhält (z. B. `F451_WEBHOOK_SECRET_FORGEJO` testweise falsch
-   konfigurieren, sodass die HMAC-Prüfung fehlschlägt und die Änderung nie
-   verarbeitet wird).
-2. `GET /api/pages/:id` zeigt zunächst noch den alten Stand.
-3. Bis zu 5 Minuten warten (oder — nur zum Testen — `POST /admin/reindex`
-   manuell anstoßen, das ist der „manuelle Hammer" für denselben Effekt).
-4. `GET /api/pages/:id` zeigt den neuen Stand; `GET /admin/status` zeigt den
-   Zählerstand VOR und NACH dem Test zum Vergleich.
+**Manual check steps:**
+1. Change a page directly in Forgejo WITHOUT the API receiving a webhook for it
+   (e.g. configure `F451_WEBHOOK_SECRET_FORGEJO` wrongly for the test, so that
+   the HMAC check fails and the change is never processed).
+2. `GET /api/pages/:id` at first still shows the old state.
+3. Wait up to 5 minutes (or — for testing only — trigger `POST /admin/reindex`
+   manually, which is the "manual hammer" for the same effect).
+4. `GET /api/pages/:id` shows the new state; `GET /admin/status` shows the
+   counter values BEFORE and AFTER the test for comparison.
 
-**Automatisiert abgedeckt durch** `apps/api/test/drift.test.ts` (Szenario
-„Drift erkannt": ein Commit landet DIREKT über den Provider, ohne Webhook —
-`indexedHeadSha` bleibt bis zum nächsten `checkDrift`-Lauf nachweislich auf
-dem alten Stand und wird erst durch die Heilung nachgezogen).
+**Covered by automated tests in** `apps/api/test/drift.test.ts` (scenario
+"Drift erkannt" (drift detected): a commit lands DIRECTLY through the provider,
+without a webhook — `indexedHeadSha` demonstrably stays at the old state until
+the next `checkDrift` run and is only brought up to date by the healing).
 
-### (c) Token widerrufen / Session gelöscht
+### (c) Token revoked / session deleted
 
-**Erwartungsverhalten (Spec §9):** ein widerrufenes Entra-Token (Offboarding)
-wirkt sofort auf NEUE Logins, auf bestehende Sessions binnen der Token-TTL
-(~1 h). Eine ungültige/abgelaufene Session führt zu einer sauberen
-Re-Login-Aufforderung (`401`, Header `WWW-Authenticate: session`) — der
-Editor-Inhalt überlebt den Re-Login (4b: `localStorage`-Persistenz, noch
-nicht Teil dieses Tasks). Abgelaufene Sessions werden zusätzlich stündlich
-serverseitig aufgeräumt (`deleteExpiredSessions`-Sweeper, Phase 4a Task 3
-M3, `apps/api/src/server.ts`) — kein unbegrenzt wachsender `sessions`-Bestand.
+**Expected behaviour (spec §9):** a revoked Entra token (offboarding) takes
+effect immediately on NEW logins, and on existing sessions within the token TTL
+(~1 h). An invalid/expired session leads to a clean request to sign in again
+(`401`, header `WWW-Authenticate: session`) — the editor content survives the
+re-login (4b: `localStorage` persistence, not yet part of this task). Expired
+sessions are additionally cleaned up on the server every hour
+(`deleteExpiredSessions` sweeper, phase 4a task 3 M3,
+`apps/api/src/server.ts`) — the set of `sessions` does not grow without bound.
 
-**Manuelle Prüfschritte:**
-1. Eingeloggt eine geschützte Route aufrufen (`GET /api/me`) → `200`.
-2. Die Session-Zeile in Postgres direkt löschen (simuliert Ablauf/Widerruf):
+**Manual check steps:**
+1. While signed in, call a protected route (`GET /api/me`) → `200`.
+2. Delete the session row directly in Postgres (simulates expiry/revocation):
    ```sql
    delete from sessions where user_id = '<user-id>';
    ```
-3. Dieselbe Route erneut aufrufen → `401`, `WWW-Authenticate: session`
-   gesetzt (kein `500`, keine Fehlermeldung mit Implementierungsdetails).
-4. Im Web-UI: die Anwendung leitet auf den Login um, statt eine kaputte
-   Seite zu zeigen.
+3. Call the same route again → `401`, `WWW-Authenticate: session` set (no
+   `500`, no error message with implementation details).
+4. In the web UI: the application redirects to the login instead of showing a
+   broken page.
 
-**Automatisiert abgedeckt durch** `apps/web/e2e/resilienz.spec.ts` Flow 2
-(Session-Cookie gelöscht → Redirect mit `?next=`, Inhalt überlebt im
-`localStorage`-Puffer, Re-Login → Mount-Recovery-Dialog → „Übernehmen" →
-Save persistiert) und Flow 3 (Recovery „Verwerfen" — Server-Stand bleibt
-maßgeblich).
+**Covered by automated tests in** `apps/web/e2e/resilienz.spec.ts` flow 2
+(session cookie deleted → redirect with `?next=`, content survives in the
+`localStorage` buffer, re-login → mount recovery dialog → "Übernehmen" (apply)
+→ save persists) and flow 3 (recovery "Verwerfen" (discard) — the server state
+remains authoritative).
 
 ## 5. Monitoring
 
-- **`GET /healthz`** — `200 {status:"ok"}`, immer (kein DB-Zugriff). Prozess
-  läuft.
-- **`GET /readyz`** — `200 {status:"ok"}`, wenn `SELECT 1` gegen Postgres
-  gelingt; sonst `503 {status:"unavailable",reason:"..."}`. Für
-  Orchestrierungs-Readiness-Probes (im Compose-Deployment die
-  `healthcheck:`-Definition des `api`-Service).
-- **`GET /admin/status`** (Task 5, Betrieb) — dasselbe Admin-Gate wie `POST
-  /admin/reindex` (Bearer-Token `F451_ADMIN_TOKEN`; ohne Token 503,
-  falsches Token 401). Antwort:
+- **`GET /healthz`** — `200 {status:"ok"}`, always (no database access). The
+  process is running.
+- **`GET /readyz`** — `200 {status:"ok"}` if `SELECT 1` against Postgres
+  succeeds; otherwise `503 {status:"unavailable",reason:"..."}`. For
+  orchestration readiness probes (in the Compose deployment, the
+  `healthcheck:` definition of the `api` service).
+- **`GET /admin/status`** (task 5, operations) — the same admin gate as `POST
+  /admin/reindex` (bearer token `F451_ADMIN_TOKEN`; without a token 503, wrong
+  token 401). Response:
   ```json
   { "counters": { "webhookErrors": 0, "indexerErrors": 0, "driftErrors": 0, "since": "2026-…T…Z" }, "uptime": 12345 }
   ```
-  - `counters.webhookErrors` — echte Fehlerpfade beim Verarbeiten eines
-    Webhooks (asynchrones Indexieren nach einem Push, Nach-Merge-Cleanup nach
-    einem nativ gemergten Review-PR). NICHT gezählt: ignorierte/erwartete
-    202-Antworten (unbekanntes Repo, kein `main`-Branch, kaputtes JSON, PR
-    nicht gemergt) — das sind keine Fehler, sondern erwartete Zustände.
-  - `counters.indexerErrors` — Dateien, die beim Lesen wegen eines
-    transienten IO-/Netzwerkfehlers übersprungen werden mussten
-    (`readPageFileSafe`, `apps/api/src/indexer/index-space.ts`); zählt für
-    Voll-Reindex (`POST /admin/reindex`), inkrementelles Webhook-Indexieren
-    UND den Drift-Job gemeinsam, weil sich alle drei diese Funktion teilen.
-  - `counters.driftErrors` — ein Space-HEAD-Abgleich im Drift-Job ist
-    komplett gescheitert (z. B. Provider nicht erreichbar), NICHT bloß „kein
-    Drift festgestellt".
-  - `since` — Zeitstempel, seit dem gezählt wird. Die Zähler sind
-    **bewusst in-memory**: ein Prozess-Neustart (Deploy, Crash, manueller
-    Restart) setzt alle drei auf 0 zurück. Für ein Betriebssignal
-    „läuft gerade etwas schief?" ausreichend, für ein historisches Audit-Log
-    NICHT geeignet — Prometheus-Export ist laut Spec §11 eine spätere
-    Ausbaustufe, hier bewusst nicht gebaut.
-- **Log-Format** — strukturiertes Pino-JSON auf stdout (`level`, `time`,
-  `pid`, `hostname`, `reqId` je Request, `msg`, plus Kontextfelder wie `err`).
-  **Redaction** (`apps/api/src/app.ts`, `buildApp`): die Pfade
-  `req.headers.authorization`, `req.headers.cookie` und
-  `req.headers["x-hub-signature-256"]` werden in JEDER Logzeile durch
-  `"[Redacted]"` ersetzt, sollten sie je auftauchen — Verteidigung in der
-  Tiefe, denn Fastifys eingebauter Request-Serializer loggt Header ohnehin
-  nie (die automatischen „incoming request"/„request completed"-Zeilen
-  enthalten nur `method`/`url`/`host`/`remoteAddress`/`remotePort`,
-  niemals `headers`). Die Redaction greift zusätzlich für jeden künftigen
-  oder manuellen Log-Aufruf, der Header abweichend vom Standard mitschickt.
+  - `counters.webhookErrors` — real error paths while processing a webhook
+    (asynchronous indexing after a push, post-merge cleanup after a natively
+    merged review PR). NOT counted: ignored/expected 202 responses (unknown
+    repository, no `main` branch, broken JSON, PR not merged) — these are not
+    errors but expected states.
+  - `counters.indexerErrors` — files that had to be skipped while reading
+    because of a transient IO/network error (`readPageFileSafe`,
+    `apps/api/src/indexer/index-space.ts`); counts full reindex
+    (`POST /admin/reindex`), incremental webhook indexing AND the drift job
+    together, because all three share this function.
+  - `counters.driftErrors` — a space HEAD reconciliation in the drift job
+    failed completely (e.g. provider unreachable), NOT merely "no drift
+    detected".
+  - `since` — timestamp from which counting started. The counters are
+    **deliberately in-memory**: a process restart (deploy, crash, manual
+    restart) resets all three to 0. Sufficient for an operational signal of "is
+    something going wrong right now?", NOT suitable as a historical audit log —
+    according to spec §11, a Prometheus export is a later expansion stage,
+    deliberately not built here.
+- **Log format** — structured Pino JSON on stdout (`level`, `time`, `pid`,
+  `hostname`, `reqId` per request, `msg`, plus context fields such as `err`).
+  **Redaction** (`apps/api/src/app.ts`, `buildApp`): the paths
+  `req.headers.authorization`, `req.headers.cookie` and
+  `req.headers["x-hub-signature-256"]` are replaced with `"[Redacted]"` in
+  EVERY log line should they ever appear — defence in depth, because Fastify's
+  built-in request serializer never logs headers anyway (the automatic
+  "incoming request"/"request completed" lines contain only
+  `method`/`url`/`host`/`remoteAddress`/`remotePort`, never `headers`). The
+  redaction also applies to any future or manual log call that sends headers in
+  a non-standard way.
 
-## 6. Lokaler Betrieb OHNE Entra (Entwicklung)
+## 6. Local operation WITHOUT Entra (development)
 
-Die Auth ist „OIDC, konfigurierbar" (Spec §7) — für lokale Entwicklung dient der
-**mitgelieferte Forgejo als OIDC-Login-Provider** (statt Azure Entra). Forgejo
-bringt einen eingebauten OIDC-Provider mit
-(`/.well-known/openid-configuration`), sodass kein Cloud-IdP nötig ist. Es gibt
-**keine eigene Nutzerverwaltung** — die Konten liegen in Forgejo.
+Auth is "OIDC, configurable" (spec §7) — for local development, the **bundled
+Forgejo serves as the OIDC login provider** (instead of Azure Entra). Forgejo
+comes with a built-in OIDC provider (`/.well-known/openid-configuration`), so no
+cloud IdP is needed. There is **no user management of its own** — the accounts
+live in Forgejo.
 
-> **Nur für Entwicklung.** Dieser Modus setzt `F451_INSECURE_COOKIES=1` und
-> `F451_OIDC_ALLOW_INSECURE=1` (HTTP). NIEMALS in Produktion — dort ist Entra
-> der IdP (Abschnitt 2).
+> **For development only.** This mode sets `F451_INSECURE_COOKIES=1` and
+> `F451_OIDC_ALLOW_INSECURE=1` (HTTP). NEVER in production — there Entra is the
+> IdP (section 2).
 
-### Einrichtung (ein Skript)
+### Setup (one script)
 
-    # 1. Forgejo-Dev-Instanz starten
+    # 1. Start the Forgejo dev instance
     docker compose -f deploy/git/docker-compose.yml up -d
 
-    # 2. OAuth2-App registrieren, Demo-Space „betrieb" seeden, deploy/wiki/.env schreiben
+    # 2. Register the OAuth2 app, seed the demo space "betrieb", write deploy/wiki/.env
     ./scripts/dev-local-setup.sh
 
-Das Skript ist idempotent: es legt (falls nötig) das Admin-Konto
-`wiki-admin`/`admin1234`, die Org `dev-docs`, die OAuth2-App `f451-wiki-dev`
-und das Demo-Repo `dev-docs/betrieb` (Seiten `index`, `onboarding`,
-`richtlinien` + Diagramm) an und schreibt eine fertige `deploy/wiki/.env`.
-Ein bereits vorhandenes Client-Secret wird wiederverwendet (keine Rotation,
-die eine laufende API entkoppeln würde).
+The script is idempotent: it creates (if necessary) the admin account
+`wiki-admin`/`admin1234`, the org `dev-docs`, the OAuth2 app `f451-wiki-dev`
+and the demo repository `dev-docs/betrieb` (pages `index`, `onboarding`,
+`richtlinien` + diagram) and writes a ready-to-use `deploy/wiki/.env`. An
+existing client secret is reused (no rotation that would disconnect a running
+API).
 
-### Host-Dev-Flow starten (empfohlen — kein Split-Horizon)
+### Start the host dev flow (recommended — no split horizon)
 
-Browser und API sehen `localhost:3300` einheitlich, deshalb funktioniert der
-OIDC-Login ohne weitere Tricks:
+Browser and API both see `localhost:3300`, so the OIDC login works without any
+further tricks:
 
     set -a; source deploy/wiki/.env; set +a
-    export DATABASE_URL=postgres://…            # eigene Postgres-Instanz
+    export DATABASE_URL=postgres://…            # your own Postgres instance
     pnpm --filter @f451/api db:migrate
     # Terminal A:
     PORT=3001 pnpm --filter @f451/api dev
     # Terminal B:
     API_URL=http://127.0.0.1:3001 pnpm --filter @f451/web dev
 
-Dann `http://localhost:3000` → **Anmelden** → Forgejo-Login
-(`wiki-admin`/`admin1234`). Damit der Space **lesbar** wird, einmal
-„Forgejo verbinden" (zweiter OAuth-Flow) — Leserechte werden vom echten
-Repo-Zugriff geerbt (Spec §7).
+Then `http://localhost:3000` → **Anmelden** (Sign in) → Forgejo login
+(`wiki-admin`/`admin1234`). To make the space **readable**, run "Forgejo
+verbinden" (connect Forgejo) once (second OAuth flow) — read permissions are
+inherited from the actual repository access (spec §7).
 
-Reproduzierbarer End-to-End-Login-Smoke (echter Browser):
+Reproducible end-to-end login smoke test (real browser):
 
-    # aus apps/web (dort ist playwright aufgelöst); F451_ADMIN_TOKEN aus .env
+    # from apps/web (playwright is resolved there); F451_ADMIN_TOKEN from .env
     (cd apps/web && node ../../scripts/dev-local-smoke.mjs)
 
-### Container-Weg (`compose up`)
+### Container route (`compose up`)
 
-Läuft alles in Containern, muss der OIDC-Issuer für Browser **und** API unter
-derselben URL erreichbar sein. `localhost` erfüllt das nicht (im API-Container
-zeigt `localhost` auf den Container selbst). Lösung: `host.docker.internal`
-beidseitig auflösbar machen —
+If everything runs in containers, the OIDC issuer must be reachable under the
+same URL for both the browser **and** the API. `localhost` does not satisfy this
+(inside the API container, `localhost` points to the container itself).
+Solution: make `host.docker.internal` resolvable on both sides —
 
     echo '127.0.0.1 host.docker.internal' | sudo tee -a /etc/hosts
 
-— und in `deploy/wiki/.env` `F451_OIDC_ISSUER`, `F451_OIDC_REDIRECT_URL`,
-`F451_PUBLIC_BASE_URL` sowie Forgejos `ROOT_URL` auf
-`http://host.docker.internal:3300`/`:8080` umstellen. Der Host-Dev-Flow oben
-ist ohne diesen Eingriff robuster und daher für Entwicklung empfohlen.
+— and in `deploy/wiki/.env` change `F451_OIDC_ISSUER`,
+`F451_OIDC_REDIRECT_URL`, `F451_PUBLIC_BASE_URL` as well as Forgejo's
+`ROOT_URL` to `http://host.docker.internal:3300`/`:8080`. The host dev flow
+above is more robust without this change and is therefore recommended for
+development.
 
-## 7. Deployment-E2E-Gate
+## 7. Deployment E2E gate
 
-Alle übrigen Tests (vitest, Playwright gegen `next dev`, Testcontainers) laufen
-NIE gegen die **gebauten Produktions-Docker-Images** und NIE über die
-**vollständige Nutzerreise inkl. Bearbeiten/Speichern**. Deshalb fiel eine
-ganze Klasse von Deployment-/Laufzeitfehlern (siehe
-`docs/superpowers/HANDOFF-2026-07-16-deployment-e2e.md`) erst beim echten
-Ausprobieren im ausgelieferten Stack auf. Der Deployment-E2E-Gate
-(`scripts/deploy-e2e.mjs`) schließt genau diese Lücke: ein echter Chromium
-(Playwright) fährt gegen den laufenden, GEBAUTEN Stack die volle Reise —
+All other tests (vitest, Playwright against `next dev`, Testcontainers) NEVER
+run against the **built production Docker images** and NEVER cover the
+**complete user journey including editing/saving**. That is why a whole class of
+deployment/runtime errors (see
+`docs/superpowers/HANDOFF-2026-07-16-deployment-e2e.md`) only showed up when
+actually trying things out in the delivered stack. The deployment E2E gate
+(`scripts/deploy-e2e.mjs`) closes exactly this gap: a real Chromium
+(Playwright) drives the full journey against the running, BUILT stack —
 
-Login → „Forgejo verbinden" → Ansehen → Bearbeiten → Tippen → Autosave
-(Server-Beleg: Draft-Branch+Commit auf Forgejo) → Moduswechsel (WYSIWYG↔Markdown)
-→ Review anfordern (Server-Beleg: offener PR) → Review-Diff → Freigeben & mergen
-→ Merge sichtbar (Server-Beleg: Marker im `main`-Commit).
+login → "Forgejo verbinden" (connect Forgejo) → view → edit → type → autosave
+(server evidence: draft branch+commit on Forgejo) → mode switch
+(WYSIWYG↔Markdown) → request review (server evidence: open PR) → review diff →
+release & merge → merge visible (server evidence: marker in the `main` commit).
 
-Jeder der 11 Schritte hat sowohl einen DOM- als auch, wo zutreffend, einen
-unabhängigen Server-Beleg über die Forgejo-REST-API (kein
-`page.evaluate(fetch(...))` als Ersatz für einen echten Klick/Tastatureingabe).
-Ein Bruch in JEDEM Schritt beendet den Lauf mit Exit-Code ≠0 und schreibt
-Screenshot, DOM-Dump, Konsolen-/Netzwerk-Mitschnitt nach `e2e-artifacts/`
-(gitignored) — **Exit≠0 ist die Definition von „Bruch"**, ein grüner Lauf ohne
-diese Artefakte bedeutet „die komplette Reise hat im echten Deployment
-funktioniert".
+Each of the 11 steps has both a DOM check and, where applicable, an independent
+server check through the Forgejo REST API (no `page.evaluate(fetch(...))` as a
+substitute for a real click/keyboard input). A break in ANY step ends the run
+with exit code ≠0 and writes a screenshot, DOM dump and console/network
+recording to `e2e-artifacts/` (gitignored) — **exit≠0 is the definition of a
+"break"**, and a green run without these artifacts means "the complete journey
+worked in the real deployment".
 
-### Selbst-zurücksetzend (idempotent)
+### Self-resetting (idempotent)
 
-Jeder Lauf tippt einen frischen, pro Lauf eindeutigen Marker in die Seed-Seite
-(`path:betrieb/index.md`) und merged ihn über Review→Release auf `main` — ohne
-Aufräumen würden sich die Marker in der H1 über mehrere Läufe hinweg
-akkumulieren. Deshalb stellt eine `resetState()`-Phase am ANFANG jedes Laufs
-(vor dem Login-Schritt, reine Forgejo-API — keine Browser-Aktion) den
-deterministischen Ausgangszustand her: alle offenen PRs in `dev-docs/betrieb`
-schließen, alle `draft/*`-Branches löschen, `index.md` auf `main` — falls
-abweichend — exakt auf `scripts/seed/index.md` zurücksetzen (inkl. des
-`> [!NOTE]`-Alert-Blocks, der die Editor-Crash-Regression aus Issue #22
-absichert). Derselbe Aufruf läuft zusätzlich als Best-Effort-Teardown am Ende
-jedes Laufs, damit der Stand schon zwischen zwei Läufen sauber ist. Ein
-Admin-Reindex (`POST /admin/reindex`) wird dabei ebenfalls versucht, ist aber
-NICHT hart erzwungen: in jedem Deployment mit aktivem OIDC verlangt `/admin/*`
-zusätzlich zum Bearer-Token eine Session (by-design, siehe
-`apps/api/test/admin-session-gate.test.ts`) — ein reiner Bearer-Aufruf vor dem
-Login bekommt daher reproduzierbar 401. Das ist unschädlich: Entwürfe lesen
-laut `apps/api/src/drafts/lifecycle.ts` immer direkt vom Git-Provider, nie aus
-dem Postgres-Index: nur die (im Gate unbelegte) Leseansicht bleibt bis zum
-nächsten periodischen Drift-Abgleich (Abschnitt 4b) kosmetisch veraltet.
+Every run types a fresh marker, unique per run, into the seed page
+(`path:betrieb/index.md`) and merges it into `main` through review→release —
+without cleanup, the markers would accumulate in the H1 over several runs.
+Therefore a `resetState()` phase at the START of every run (before the login
+step, pure Forgejo API — no browser action) restores the deterministic initial
+state: close all open PRs in `dev-docs/betrieb`, delete all `draft/*` branches,
+and — if it differs — reset `index.md` on `main` to exactly
+`scripts/seed/index.md` (including the `> [!NOTE]` alert block that guards
+against the editor crash regression from issue #22). The same call also runs as
+a best-effort teardown at the end of every run, so that the state is already
+clean between two runs. An admin reindex (`POST /admin/reindex`) is attempted
+too, but is NOT strictly enforced: in every deployment with active OIDC,
+`/admin/*` requires a session in addition to the bearer token (by design, see
+`apps/api/test/admin-session-gate.test.ts`) — a bearer-only call before the
+login therefore reproducibly gets 401. This is harmless: according to
+`apps/api/src/drafts/lifecycle.ts`, drafts are always read directly from the Git
+provider, never from the Postgres index; only the reading view (not checked by
+the gate) stays cosmetically outdated until the next periodic drift
+reconciliation (section 4b).
 
-### Ausführen
+### Running it
 
-Voraussetzung: der Ziel-Stack läuft bereits (`docker compose ... up -d`,
-Abschnitt 6 bzw. Produktions-Äquivalent) — der Gate selbst startet NICHTS.
+Prerequisite: the target stack is already running (`docker compose ... up -d`,
+section 6 or the production equivalent) — the gate itself starts NOTHING.
 
     pnpm e2e:deploy
-    # entspricht: node scripts/deploy-e2e.mjs
-    # Ziel-URLs per Env überschreibbar: WEB_BASE, FORGEJO_BASE, FORGEJO_USER/_PASS
-    # FORGEJO_TOKEN fällt automatisch auf deploy/wiki/.env#F451_FORGEJO_TOKEN zurück.
+    # equivalent to: node scripts/deploy-e2e.mjs
+    # Target URLs can be overridden via env: WEB_BASE, FORGEJO_BASE, FORGEJO_USER/_PASS
+    # FORGEJO_TOKEN falls back automatically to deploy/wiki/.env#F451_FORGEJO_TOKEN.
 
-Für den kompletten Von-Null-Durchstich (Forgejo-Stack + `dev-local-setup.sh` +
-Wiki-Stack-Rebuild inkl. DB-Migration + Gate) in einem Kommando:
+For the complete from-scratch run (Forgejo stack + `dev-local-setup.sh` + wiki
+stack rebuild including database migration + gate) in one command:
 
     pnpm e2e:deploy:full
-    # entspricht: bash scripts/deploy-e2e-full.sh
-    # WEB_BASE/FORGEJO_URL per Env überschreibbar (Default: die im HANDOFF
-    # dokumentierte LAN-Instanz) — deploy/wiki/.env bleibt maschinenspezifisch
-    # und wird von dev-local-setup.sh idempotent neu geschrieben.
+    # equivalent to: bash scripts/deploy-e2e-full.sh
+    # WEB_BASE/FORGEJO_URL can be overridden via env (default: the LAN instance
+    # documented in the HANDOFF) — deploy/wiki/.env stays machine-specific
+    # and is rewritten idempotently by dev-local-setup.sh.
 
-Der Image-Rebuild in `e2e:deploy:full` dauert je nach Maschine mehrere
-Minuten — für einen schnellen Gate-Lauf gegen einen bereits laufenden Stack
-genügt `pnpm e2e:deploy`.
+The image rebuild in `e2e:deploy:full` takes several minutes, depending on the
+machine — for a quick gate run against an already running stack,
+`pnpm e2e:deploy` is enough.
 
-### Discovery-E2E (ergänzend)
+### Discovery E2E (supplementary)
 
-`scripts/discovery-e2e.mjs` prüft — anders als der lineare Happy-Path oben —
-die GANZE App aus Anwendersicht in 24 Bereichen: alle Seiten + Wikilinks +
-Bilder/Diagramme, Suche, Graph, Verweis-Report, Theme-Toggle, Verbindungen
-(inkl. Trennen/Wiederverbinden), den kompletten Editor (Toolbar, alle 5
-Alert-Typen, Tabelle, Codeblock, Zitat, Trennlinie, draw.io-Neuanlage UND
--Bestandsdiagramm, Excalidraw, Wikilink-Autocomplete, Moduswechsel
-WYSIWYG↔Markdown, Befund-Panel, Bild-Upload), Neue-Seite-Anlage, Review
-„Änderungen anfragen" sowie Logout/Re-Login.
+`scripts/discovery-e2e.mjs` checks — unlike the linear happy path above — the
+WHOLE app from the user's point of view in 24 areas: all pages + wikilinks +
+images/diagrams, search, graph, link report, theme toggle, connections
+(including disconnect/reconnect), the complete editor (toolbar, all 5 alert
+types, table, code block, quote, horizontal rule, creating a new draw.io diagram
+AND an existing diagram, Excalidraw, wikilink autocomplete, mode switch
+WYSIWYG↔Markdown, findings panel, image upload), creating a new page, review
+"request changes" and logout/re-login.
 
-Jeder der 24 Bereiche läuft **continue-on-error** in einem eigenen
-try/catch: ein Bruch wird als Befund gesammelt (inkl. Screenshot, DOM-Dump,
-Konsolen-/Netzwerk-Mitschnitt in `e2e-artifacts/discovery/`), der Lauf geht
-sofort mit dem NÄCHSTEN Bereich weiter — Ziel ist, in EINEM Lauf ALLE Brüche
-zu finden, nicht nur den ersten.
+Each of the 24 areas runs **continue-on-error** in its own try/catch: a break is
+collected as a finding (including screenshot, DOM dump, console/network
+recording in `e2e-artifacts/discovery/`), and the run continues immediately with
+the NEXT area — the goal is to find ALL breaks in ONE run, not just the first.
 
     pnpm run e2e:discovery
-    # entspricht: node scripts/discovery-e2e.mjs
-    # Voraussetzung wie oben: der Ziel-Stack läuft bereits.
-    # Exit-Code ≠0, sobald mindestens ein Bereich gebrochen ist.
-    # Ergebnistabelle + Rohbefunde: e2e-artifacts/discovery/findings.json
+    # equivalent to: node scripts/discovery-e2e.mjs
+    # Same prerequisite as above: the target stack is already running.
+    # Exit code ≠0 as soon as at least one area is broken.
+    # Result table + raw findings: e2e-artifacts/discovery/findings.json
 
-Bekannte Abdeckungsgrenzen (ehrlich benannt, kein grün Gefaktes):
+Known coverage limits (stated honestly, no faked green):
 
-- **Review „Änderungen anfragen"** läuft mit dem Ein-Nutzer-Dev-Seed als
-  Self-Request (Autor fordert an eigenem Entwurf Änderungen an) — der echte
-  Reviewer-Flow bräuchte einen ZWEITEN Nutzer und ist damit strukturell nicht
-  abgedeckt; geprüft wird nur, dass die App darauf sauber reagiert (Erfolg
-  ODER dokumentiertes 409/422, kein Crash/500).
-- Kein Mobile-/Responsive-Test (nur ein Desktop-Viewport).
-- Media-Upload prüft nur den Positivfall (ein valides Bild lädt erfolgreich);
-  keine Fehlerfälle (zu groß, falscher Typ, abgebrochener Upload).
+- **Review "request changes"** runs as a self-request with the single-user dev
+  seed (the author requests changes on their own draft) — the real reviewer flow
+  would need a SECOND user and is therefore structurally not covered; the only
+  check is that the app reacts cleanly (success OR documented 409/422, no
+  crash/500).
+- No mobile/responsive test (only one desktop viewport).
+- Media upload only checks the positive case (a valid image uploads
+  successfully); no error cases (too large, wrong type, aborted upload).
 
-## 8. MCP-Server (Zugriff für KI-Agenten)
+## 8. MCP server (access for AI agents)
 
-Der Service `mcp` stellt das Wiki als Werkzeuge für KI-Agenten bereit
-(Plan: `docs/superpowers/plans/2026-07-18-mcp-server.md`). Er ist ein
-**zustandsloser Übersetzer MCP↔HTTP**: er wrappt ausschließlich die f451-API
-und hat keine eigene DB- oder Forgejo-Verbindung. Dadurch gelten für Agenten
-exakt dieselben Rechte, derselbe Review-Workflow und dieselbe Indexierung wie
-für Menschen im Browser — es gibt keinen zweiten Weg an den Regeln vorbei.
+The `mcp` service provides the wiki as tools for AI agents
+(plan: `docs/superpowers/plans/2026-07-18-mcp-server.md`). It is a **stateless
+MCP↔HTTP translator**: it wraps only the f451 API and has no database or Forgejo
+connection of its own. As a result, exactly the same permissions, the same
+review workflow and the same indexing apply to agents as to people in the
+browser — there is no second way around the rules.
 
-### Erreichbarkeit
+### Reachability
 
-Der Container exportiert **keinen Port**. Agenten sprechen ihn über die
-App-Origin an, wo der Next-Rewrite `/mcp` intern auf `mcp:3002` zeigt:
+The container **publishes no port**. Agents talk to it through the app origin,
+where the Next rewrite `/mcp` points internally to `mcp:3002`:
 
 ```
 URL:    https://<wiki-host>/mcp
 Header: Authorization: Bearer f451_pat_…
 ```
 
-Der MCP spricht die API seinerseits intern über `F451_API_URL`
-(`http://api:3001`) an — nicht über den öffentlichen Proxy.
+The MCP service in turn talks to the API internally through `F451_API_URL`
+(`http://api:3001`) — not through the public proxy.
 
-### Authentifizierung
+### Authentication
 
-Jeder Nutzer erzeugt sich in der App unter **Einstellungen → Verbindungen**
-ein persönliches Zugriffs-Token (`f451_pat_…`, Scope `read` oder `write`).
-Der Klartext wird genau einmal angezeigt; gespeichert ist nur der SHA-256-Hash.
+Every user creates a personal access token (`f451_pat_…`, scope `read` or
+`write`) in the app under **Einstellungen → Verbindungen** (Settings →
+Connections). The plain text is shown exactly once; only the SHA-256 hash is
+stored.
 
-**Der MCP-Dienst hält selbst kein Secret.** Er liest den Token pro Request aus
-dem `Authorization`-Header und reicht ihn 1:1 an die API weiter — deshalb ist
-er multi-user-tauglich, ohne Nutzer voneinander zu wissen. Geprüft wird
-ausschließlich in `apps/api` (Hash-Lookup, Ablauf, Widerruf, Scope).
+**The MCP service holds no secret itself.** It reads the token from the
+`Authorization` header on each request and passes it 1:1 to the API — that is
+why it is multi-user capable without users knowing of each other. Checking
+happens exclusively in `apps/api` (hash lookup, expiry, revocation, scope).
 
-Aus demselben Grund läuft der Transport **zustandslos**
-(`sessionIdGenerator: undefined`) und erzeugt Server- und Transport-Instanz pro
-Request neu: Ein sitzungsbehafteter Transport würde Instanzen über Requests
-hinweg wiederverwenden und damit den Token eines Nutzers an den nächsten binden.
+For the same reason the transport runs **stateless**
+(`sessionIdGenerator: undefined`) and creates new server and transport instances
+for every request: a session-based transport would reuse instances across
+requests and thereby bind one user's token to the next.
 
-### Zwei Voraussetzungen fürs Schreiben
+### Two prerequisites for writing
 
-1. Token mit Scope `write` (ein `read`-Token wird bei jedem Nicht-GET mit 403
-   abgewiesen).
-2. **Ein verbundenes Forgejo-/GitHub-Konto.** Der API-Token weist nur den
-   Nutzer aus; committet wird mit dessen hinterlegtem Provider-Token, damit
-   Änderungen unter seinem Konto erscheinen. Fehlt die Verknüpfung, scheitert
-   jeder Schreibversuch mit 403 — das ist kein Defekt, sondern nur im Browser
-   behebbar (Einstellungen → Verbindungen → Verbinden). Ein Agent kann das
-   nicht selbst nachholen.
+1. A token with scope `write` (a `read` token is rejected with 403 on every
+   non-GET).
+2. **A connected Forgejo/GitHub account.** The API token only identifies the
+   user; commits are made with that user's stored provider token, so that
+   changes appear under their account. If the link is missing, every write
+   attempt fails with 403 — this is not a defect, but can only be fixed in the
+   browser (Einstellungen → Verbindungen → Verbinden (Settings → Connections →
+   Connect)). An agent cannot do this itself.
 
-### Werkzeuge
+### Tools
 
-| Lesen | Schreiben |
+| Read | Write |
 |---|---|
 | `search_wiki`, `list_spaces`, `get_tree` | `create_page`, `edit_page` |
-| `read_page` (gerendert), `get_page_source` (Markdown) | `update_page_draft`, `discard_page_draft` |
+| `read_page` (rendered), `get_page_source` (Markdown) | `update_page_draft`, `discard_page_draft` |
 | `get_graph`, `list_broken_links` | `request_review`, `release_page`, `request_changes` |
 
-Schreiben läuft immer über den Review-Workflow: Draft → Review-PR → Freigabe.
-Ein direkter Schreibzugriff auf die veröffentlichte Fassung existiert nicht.
+Writing always goes through the review workflow: draft → review PR → release.
+There is no direct write access to the published version.
 
-**SHA-Vertrag:** `update_page_draft` setzt auf einem `baseSha` auf und
-scheitert mit einem Konflikt, wenn der Draft sich zwischenzeitlich bewegt hat.
-Da der Dienst zustandslos ist, ist `baseSha` optional — ohne Angabe ermittelt
-er den aktuellen Stand selbst. Ein Konflikt wird bewusst **nicht** automatisch
-aufgelöst: die Fehlermeldung liefert `currentSha`/`currentContent`, damit der
-Agent neu aufsetzt, statt fremde Änderungen still zu überschreiben.
+**SHA contract:** `update_page_draft` builds on a `baseSha` and fails with a
+conflict if the draft has moved in the meantime. Because the service is
+stateless, `baseSha` is optional — if it is not given, the service determines
+the current state itself. A conflict is deliberately **not** resolved
+automatically: the error message returns `currentSha`/`currentContent`, so that
+the agent starts again from there instead of silently overwriting someone else's
+changes.
 
-### Störungsbild
+### Failure symptoms
 
-| Symptom | Ursache |
+| Symptom | Cause |
 |---|---|
-| `401` schon vor jedem Tool-Aufruf | Kein oder kein `f451_pat_`-Token im Header. |
-| „Token ungültig, abgelaufen oder widerrufen" | Token in der UI widerrufen oder abgelaufen → neues erzeugen. |
-| „Kein verbundenes Forgejo-/GitHub-Konto" | Siehe Voraussetzung 2 oben — muss ein Mensch im Browser erledigen. |
-| „nur Lese-Rechte (Scope read)" | Token mit Scope `write` erzeugen. |
-| `405` auf GET/DELETE `/mcp` | Erwartet: der Dienst läuft zustandslos und akzeptiert nur POST. |
-| Zu viele Anfragen (429) | Rate-Limits der API greifen auch für Agenten (u.a. Suche 60/min) — see "Rate limits" below. |
+| `401` even before any tool call | No token, or no `f451_pat_` token, in the header. |
+| "Token ungültig, abgelaufen oder widerrufen" (token invalid, expired or revoked) | Token revoked in the UI or expired → create a new one. |
+| "Kein verbundenes Forgejo-/GitHub-Konto" (no connected Forgejo/GitHub account) | See prerequisite 2 above — a person has to do this in the browser. |
+| "nur Lese-Rechte (Scope read)" (read-only permissions, scope read) | Create a token with scope `write`. |
+| `405` on GET/DELETE `/mcp` | Expected: the service runs stateless and accepts only POST. |
+| Too many requests (429) | The API's rate limits apply to agents too (among others, search 60/min) — see "Rate limits" below. |
 
 **Rate limits:** calls with an API token are counted per user
 (`F451_RATE_LIMIT_API_TOKEN_MAX`, 300 per minute), the search has its own limit
@@ -709,13 +703,13 @@ Agent neu aufsetzt, statt fremde Änderungen still zu überschreiben.
 (`F451_RATE_LIMIT_MCP_MAX`, 300 per minute). Without the right
 `F451_TRUST_PROXY` all agents share that one counter.
 
-### Prüfen, ob der Dienst lebt
+### Checking that the service is alive
 
 ```bash
 docker compose -f deploy/wiki/docker-compose.yml --env-file deploy/wiki/.env \
   exec mcp wget -qO- http://127.0.0.1:3002/healthz     # {"status":"ok"}
 
-# Werkzeugliste über die App-Origin (Token aus der UI einsetzen):
+# Tool list through the app origin (insert a token from the UI):
 curl -s https://<wiki-host>/mcp \
   -H "Authorization: Bearer f451_pat_…" \
   -H 'content-type: application/json' \
@@ -723,19 +717,19 @@ curl -s https://<wiki-host>/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 ```
 
-## 9. Seitenversionierung
+## 9. Page versioning
 
-Etappe 1 (Design: `docs/superpowers/specs/2026-07-19-seitenversionierung-design.md`)
-gibt freigegebenen Seiten eine menschenlesbare Versionsnummer (Semver,
-`1.2.0`) mit Changelog im Frontmatter. Etappe 2 (Versionsliste, Diff gegen
-eine frühere Fassung, Rekonstruktion beim Reindex) ist NOCH NICHT gebaut —
-dieser Abschnitt beschreibt ausschließlich den aktuellen Stand.
+Stage 1 (design: `docs/superpowers/specs/2026-07-19-seitenversionierung-design.md`)
+gives released pages a human-readable version number (semver, `1.2.0`) with a
+changelog in the frontmatter. Stage 2 (version list, diff against an earlier
+version, reconstruction on reindex) is NOT YET built — this section describes
+only the current state.
 
-### Aktivierung (pro Space)
+### Activation (per space)
 
-Kein globaler Schalter — jeder Space entscheidet für sich, über
-`versioning: true` als Top-Level-Schlüssel in `_meta/schema.yaml` des
-jeweiligen Space-Repos, neben dem bestehenden `fields:`-Schlüssel:
+There is no global switch — each space decides for itself, through
+`versioning: true` as a top-level key in `_meta/schema.yaml` of the respective
+space repository, next to the existing `fields:` key:
 
 ```yaml
 fields:
@@ -744,81 +738,77 @@ fields:
 versioning: true
 ```
 
-Fehlt die Datei oder der Schlüssel, bleibt der Space unversioniert
-(Default `false`) — bestehendes Verhalten für alle Spaces ohne diese Zeile
-bleibt exakt unverändert. Geschrieben werden kann die Datei entweder über
-den Schema-Editor im Web-UI oder — wie hier beim Aktivieren für den
-Demo-Space `betrieb` geschehen — per Direkt-Commit auf `main` über die
-Provider-API; die API lädt `_meta/schema.yaml` gecacht für 5 Minuten
-(`apps/api/src/spaces/metadata-schema.ts`), ein Neustart der `api` leert den
-Cache sofort.
+If the file or the key is missing, the space stays unversioned (default
+`false`) — the existing behaviour of all spaces without this line remains
+exactly unchanged. The file can be written either with the schema editor in the
+web UI or — as was done here when enabling it for the demo space `betrieb` — by
+a direct commit to `main` through the provider API; the API loads
+`_meta/schema.yaml` with a 5-minute cache
+(`apps/api/src/spaces/metadata-schema.ts`), and restarting `api` clears the
+cache immediately.
 
-### Reservierte Frontmatter-Schlüssel
+### Reserved frontmatter keys
 
-`version` und `changelog` sind seit diesem Feature reservierte Top-Level-
-Frontmatter-Schlüssel (systemverwaltet, s. o.) — sie können in
-`_meta/schema.yaml` eines Space NICHT als eigenes Metadatenfeld (`- key:
-version, type: text` o. Ä.) deklariert werden. Der Schema-Parser
-(`packages/markdown/src/schema.ts`) weist einen solchen Eintrag mit einer
-Fehlermeldung zurück, statt ihn stillschweigend zu übernehmen — ein
-gleichnamiges Metadatenfeld würde sonst seinen Wert beim Lesen verlieren
-und beim nächsten Speichern über das Metadaten-Formular aus der Datei
-entfernt werden.
+Since this feature, `version` and `changelog` are reserved top-level frontmatter
+keys (system-managed, see above) — they CANNOT be declared as a metadata field
+of their own (`- key: version, type: text` or similar) in a space's
+`_meta/schema.yaml`. The schema parser (`packages/markdown/src/schema.ts`)
+rejects such an entry with an error message instead of silently accepting it —
+a metadata field with the same name would otherwise lose its value on reading
+and be removed from the file the next time it is saved through the metadata
+form.
 
-### Bedeutung der Nummer
+### Meaning of the number
 
-Die Version bezeichnet den **letzten freigegebenen Stand** — sie steigt
-ausschließlich beim Freigeben eines Review-PR (`POST
-/api/pages/:id/release`), wo der Freigebende im Freigabe-Dialog die
-Sprunggröße (`patch`/`minor`/`major`) und eine Changelog-Notiz wählt.
+The version denotes the **last released state** — it only increases when a
+review PR is released (`POST /api/pages/:id/release`), where the person
+releasing chooses the size of the step (`patch`/`minor`/`major`) and a changelog
+note in the release dialog.
 
-Wird eine Seite **direkt in Git bearbeitet**, am Review-Workflow vorbei
-(z. B. Commit direkt auf `main` über die Provider-Oberfläche), bleibt die
-Versionsnummer stehen — sie steigt NICHT automatisch. Die Leseansicht
-erkennt diesen Fall (Vergleich des zuletzt indexierten Blob-SHA gegen den
-SHA, unter dem die Version zuletzt vergeben wurde, Spalte
-`pages.last_blob_sha`) und zeigt stattdessen den Hinweis „geändert seit
-X" — ein bewusst sichtbares Signal, dass der angezeigte Inhalt neuer ist
-als die zuletzt vergebene Versionsnummer, statt die Nummer stillschweigend
-falsch wirken zu lassen.
+If a page is **edited directly in Git**, bypassing the review workflow (e.g. a
+commit directly to `main` through the provider's interface), the version number
+stays where it is — it does NOT increase automatically. The reading view detects
+this case (comparing the last indexed blob SHA with the SHA under which the
+version was last assigned, column `pages.last_blob_sha`) and shows the notice
+"geändert seit X" (changed since X) instead — a deliberately visible signal that
+the displayed content is newer than the last assigned version number, rather
+than letting the number silently appear wrong.
 
-### `page_versions` ist ein Cache — mit einer offenen Lücke bis Etappe 2
+### `page_versions` is a cache — with an open gap until stage 2
 
-Wie der übrige Index (Abschnitt 1) ist auch die neue Tabelle
-`page_versions` als **ableitbarer Cache** konzipiert, kein
-backup-kritischer Datenbestand — das Backup-Konzept aus Abschnitt 1 gilt
-unverändert weiter, `pg-data` bleibt NICHT das einzige Volume, das gesichert
-werden muss.
+Like the rest of the index (section 1), the new table `page_versions` is also
+designed as a **derivable cache**, not as backup-critical data — the backup
+concept from section 1 continues to apply unchanged, `pg-data` still is NOT the
+only volume that has to be backed up.
 
-**Offen und hier bewusst nicht beschönigt:** der Rekonstruktionspfad aus
-der Git-Historie (Reindex baut `page_versions` aus den Commits neu auf)
-ist Teil von Etappe 2 und existiert noch nicht. Bis Etappe 2 nachgezogen
-ist, gilt daher: **geht `pg-data` verloren, sind die Zuordnungen
-Version→Git-Merge-SHA unwiederbringlich weg**, bis Etappe 2 diesen
-Rekonstruktionspfad nachliefert — ein `POST /admin/reindex` bringt die
-Versionstabelle NICHT zurück. Nicht verloren sind dabei die Versionen
-selbst: Versionsnummer und Changelog stehen weiterhin im Frontmatter jeder
-Seite (Quelle der Wahrheit, s. Design-Doku „Entschiedene Eckpunkte") und
-sind über die Git-Historie jederzeit von Hand nachvollziehbar — nur die
-komfortable Versionsliste/-diff in der App (Etappe 2) fehlt bis dahin für
-Versionen, die vor dem Datenverlust vergeben wurden.
+**Open, and deliberately not glossed over here:** the path for reconstruction
+from the Git history (reindex rebuilds `page_versions` from the commits) is part
+of stage 2 and does not exist yet. Until stage 2 has been delivered, therefore:
+**if `pg-data` is lost, the version→Git merge SHA mappings are irretrievably
+gone** until stage 2 delivers this reconstruction path — a
+`POST /admin/reindex` does NOT bring the version table back. The versions
+themselves are not lost: version number and changelog are still in the
+frontmatter of every page (source of truth, see the design document,
+"Entschiedene Eckpunkte" (decided key points)) and can be traced by hand through
+the Git history at any time — only the convenient version list/diff in the app
+(stage 2) is missing until then for versions that were assigned before the data
+loss.
 
-### Bekannte Grenze: Verschieben/Umbenennen
+### Known limit: move/rename
 
-Die (künftige) Rekonstruktion aus der Git-Historie scannt pfadbasiert.
-Wird eine Seite verschoben oder umbenannt, verliert die Rekonstruktion
-dadurch die Versionen von VOR dem Rename — sie tauchen in einer
-rekonstruierten Versionsliste nicht mehr auf, obwohl sie im Frontmatter-
-Changelog der Seite weiterhin stehen. Diese Grenze betrifft nur die
-Rekonstruktion (Etappe 2), nicht das Frontmatter selbst.
+The (future) reconstruction from the Git history scans by path. If a page is
+moved or renamed, the reconstruction therefore loses the versions from BEFORE
+the rename — they no longer appear in a reconstructed version list, although
+they are still in the page's frontmatter changelog. This limit concerns only the
+reconstruction (stage 2), not the frontmatter itself.
 
 ### Migration
 
-Neu in Etappe 1: `apps/api/drizzle/0008_dapper_vivisector.sql` (Tabelle
-`page_versions`, Spalte `pages.last_blob_sha`). Wie jede Migration läuft sie
-über den regulären Migrationslauf (Abschnitt 3, Schritt 4) —
-`docker compose ... run --rm api node dist/db/migrate-cli.js` vor dem
-Hochfahren der neuen Container, keine gesonderte Aktion nötig.
+New in stage 1: `apps/api/drizzle/0008_dapper_vivisector.sql` (table
+`page_versions`, column `pages.last_blob_sha`). Like every migration, it runs
+through the regular migration run (section 3, step 4) —
+`docker compose ... run --rm api node dist/db/migrate-cli.js` before starting
+the new containers, no separate action needed.
 
 ## 10. Classifications and release archive
 
