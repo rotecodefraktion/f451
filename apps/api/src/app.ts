@@ -243,6 +243,15 @@ function handleFrameworkError(error: FastifyError, req: FastifyRequest, reply: F
 // den Body ist, kein Geheimnis an sich — siehe `routes/webhooks.ts`).
 const REDACT_PATHS = ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-hub-signature-256"]']
 
+// Fastify 5.12 no longer honours a numeric `trustProxy`: it trusts nobody, because a hop
+// count cannot validate the immediate peer. f451 keeps the documented hop count
+// (`F451_TRUST_PROXY`) — otherwise all users behind the proxy would share one rate-limit
+// bucket — so it is passed as the equivalent trust function. This requires that the API is
+// reachable only through the proxy, as in the Compose deployment.
+function toFastifyTrustProxy(trustProxy: AppOptions['trustProxy']) {
+  return typeof trustProxy === 'number' ? (_address: string, hop: number) => hop < trustProxy : trustProxy
+}
+
 export function buildApp(opts: AppOptions = {}): FastifyInstance {
   const app = Fastify({
     logger: opts.logStream
@@ -251,7 +260,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     frameworkErrors: handleFrameworkError,
     // Fix-Runde 1 (Review Task 2): siehe `AppOptions.trustProxy` — ohne sie
     // bleibt `req.ip` die Socket-Adresse (Bestandsverhalten, Dev ohne Proxy).
-    trustProxy: opts.trustProxy,
+    trustProxy: toFastifyTrustProxy(opts.trustProxy),
   })
 
   // Task 5 (Betrieb): EINE `OpsCounters`-Instanz pro App-Build, an die
