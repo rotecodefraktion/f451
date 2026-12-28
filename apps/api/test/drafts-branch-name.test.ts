@@ -63,4 +63,9 @@ describe('draftBranchName', () => {
     expect(upper).not.toBe(lower)
     expect(upper).toMatch(/^draft\/[a-z0-9._-]+$/)
   })
+
+  it('trims dots and hyphens at both ends, long inner runs in linear time', { timeout: 2000 }, () => {
+    expect(draftBranchName('.-a-.')).toMatch(/^draft\/a-[0-9a-f]+$/)
+    expect(draftBranchName(`a${'.'.repeat(500_000)}b`)).toContain('draft/a.')
+  })
 })

@@ -29,7 +29,7 @@ type Measure = { n: number; unit: string }
 
 /** `12.5rem` → 12.5 rem; `400` → 400 with an empty unit; anything else → null. */
 function parseMeasure(value: string): Measure | null {
-  const m = /^\s*(-?\d*\.?\d+)\s*([a-z%]*)\s*$/i.exec(value)
+  const m = /^(-?(?:\d+(?:\.\d+)?|\.\d+))\s*([a-z%]*)$/i.exec(value.trim())
   return m ? { n: Number(m[1]), unit: m[2]!.toLowerCase() } : null
 }
 
