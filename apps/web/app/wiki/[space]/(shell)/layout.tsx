@@ -21,6 +21,7 @@ import {
   wikiReportHref,
   wikiReviewsHref,
   wikiSpaceHref,
+  wikiTagsHref,
   wikiTemplatesHref,
 } from '../../../../lib/urls'
 import { Shell, type TreeChrome } from '../../../shell'
@@ -42,6 +43,13 @@ const GRAPH_ICON = (
     <circle cx="19" cy="6" r="2.5" />
     <circle cx="12" cy="18" r="2.5" />
     <path d="M6.5 7.5 11 16m2-8-4.5 8.5M7 6h10" />
+  </svg>
+)
+
+const TAGS_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+    <path d="M3 5a2 2 0 0 1 2-2h6l10 10-8 8L3 11V5Z" />
+    <circle cx="8" cy="8" r="1.5" />
   </svg>
 )
 
@@ -268,6 +276,11 @@ export default async function SpaceLayout({ children, params }: SpaceLayoutProps
           {GRAPH_ICON}
           <span className="lbl">{t('sidebar.tools.graph.label')}</span>
           <span className="sub">{t('sidebar.tools.graph.desc')}</span>
+        </Link>
+        <Link className="tool" href={wikiTagsHref(spaceId)}>
+          {TAGS_ICON}
+          <span className="lbl">{t('sidebar.tools.tags.label')}</span>
+          <span className="sub">{t('sidebar.tools.tags.desc')}</span>
         </Link>
         <Link className="tool" href={wikiReportHref(spaceId)}>
           {REPORT_ICON}

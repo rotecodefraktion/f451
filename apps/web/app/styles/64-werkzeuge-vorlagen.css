@@ -266,14 +266,25 @@
 /* Review overview (#131) — `app/wiki/[space]/(shell)/reviews/page.tsx` and
    `components/reviews-list.tsx`. Form fields reuse `.field`/`.input`/
    `.select`; this section lays out the table and the release options. */
-.reviews-title {
+.reviews-title,
+.tags-title {
   margin-top: 0;
 }
 .reviews-intro,
 .reviews-count,
 .reviews-empty,
-.reviews-path {
+.reviews-path,
+.tags-intro,
+.tags-empty,
+.tags-meta {
   color: var(--color-text-muted);
+}
+.tags-meta {
+  font-size: var(--text-xs);
+}
+/* Tag chips are links (#102): keep the chip look, no underline on hover. */
+a.tag:hover {
+  text-decoration: none;
 }
 .reviews-panel {
   margin-top: var(--space-5);

@@ -31,6 +31,10 @@ export const sidebar = {
       label: 'Graph-Ansicht',
       desc: 'Zeigt als Netz, welche Seiten aufeinander verweisen.',
     },
+    tags: {
+      label: 'Schlagworte',
+      desc: 'Seiten nach Schlagworten durchstöbern.',
+    },
     report: {
       label: 'Verweis-Report',
       desc: 'Findet tote Verweise und Seiten, auf die niemand zeigt.',
