@@ -1,4 +1,5 @@
 import type { MetadataSchema } from '@f451/markdown'
+import Link from 'next/link'
 import { Fragment } from 'react'
 import type { Backlink } from '../lib/backlinks'
 import { linkedPages } from '../lib/graph/linked'
@@ -7,6 +8,7 @@ import type { GraphData } from '../lib/graph/types'
 import { getT } from '../lib/i18n/server.js'
 import { buildMetadataView } from '../lib/metadata-view'
 import { relationLabel } from '../lib/page-view'
+import { wikiTagsHref } from '../lib/urls'
 import { Backlinks } from './backlinks'
 import { LinkedPages } from './linked-pages'
 import { MiniGraph } from './mini-graph'
@@ -123,10 +125,10 @@ export async function Rail({
           <h4>{t('read.rail.tags')}</h4>
           <div className="tags">
             {tags.map((tag) => (
-              <span className="tag" key={tag}>
+              <Link className="tag" key={tag} href={wikiTagsHref(space, tag)}>
                 <span className="h">#</span>
                 {tag}
-              </span>
+              </Link>
             ))}
           </div>
         </section>

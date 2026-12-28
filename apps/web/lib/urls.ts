@@ -61,7 +61,7 @@ export function wikiPageHref(space: string, pageId: string): string {
  * starting with `/wiki/` are accepted, so other origins can never match.
  */
 /** Space-level routes that share the `/wiki/<space>/<segment>` shape with pages. */
-const SPACE_ROUTES = new Set(['report', 'graph', 'schema', 'templates', 'import', 'reviews'])
+const SPACE_ROUTES = new Set(['report', 'graph', 'schema', 'templates', 'import', 'reviews', 'tags'])
 
 export function parseWikiPageHref(
   href: string,
@@ -149,6 +149,24 @@ export function wikiReviewsHref(space: string): string {
 /** API path of a space's open reviews (#131), e.g. `/api/spaces/demo/reviews`. */
 export function apiSpaceReviewsPath(space: string): string {
   return `/api/spaces/${encodeURIComponent(space)}/reviews`
+}
+
+/** Href of a space's tag overview (#102), with `tag` the list filtered to it,
+ *  e.g. `wikiTagsHref('demo', 'a/b')` → `/wiki/demo/tags?tag=a%2Fb`. */
+export function wikiTagsHref(space: string, tag?: string): string {
+  const base = `${wikiSpaceHref(space)}/tags`
+  return tag ? `${base}?tag=${encodeURIComponent(tag)}` : base
+}
+
+/** API path of a space's tags (#102), e.g. `/api/spaces/demo/tags`. */
+export function apiSpaceTagsPath(space: string): string {
+  return `/api/spaces/${encodeURIComponent(space)}/tags`
+}
+
+/** API path of the pages at or below a tag (#102), e.g.
+ *  `/api/spaces/demo/tags/pages?tag=a%2Fb`. */
+export function apiSpaceTagPagesPath(space: string, tag: string): string {
+  return `${apiSpaceTagsPath(space)}/pages?tag=${encodeURIComponent(tag)}`
 }
 
 /** API path that releases a page's draft (`POST /api/pages/:id/release`). */

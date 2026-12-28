@@ -9,7 +9,7 @@ import { statusShape } from '../../lib/graph/status-shape'
 import type { GraphData, GraphEdgeType, GraphNode, GraphNodeStatus } from '../../lib/graph/types'
 import { useT } from '../../lib/i18n/provider'
 import { isPhoneLayout } from '../../lib/phone'
-import { wikiGraphHref, wikiPageHref, wikiSpaceHref } from '../../lib/urls'
+import { wikiGraphHref, wikiPageHref, wikiSpaceHref, wikiTagsHref } from '../../lib/urls'
 
 export interface GraphViewProps {
   graph: GraphData
@@ -538,7 +538,7 @@ export function GraphView({ graph, space, spaceName, spaces }: GraphViewProps) {
               </div>
               <div className="ptags">
                 {selected.tags.map((tag) => (
-                  <span key={tag} className="tag"><span className="h">#</span>{tag}</span>
+                  <Link key={tag} className="tag" href={wikiTagsHref(space, tag)}><span className="h">#</span>{tag}</Link>
                 ))}
               </div>
               <div className="pmeta">

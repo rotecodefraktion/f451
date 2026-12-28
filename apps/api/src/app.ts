@@ -49,6 +49,7 @@ import { registerMovePageRoute } from './routes/move-page.js'
 import { registerPagesRoutes } from './routes/pages.js'
 import { registerReorderRoute } from './routes/reorder.js'
 import { registerSearchRoutes } from './routes/search.js'
+import { registerTagRoutes } from './routes/tags.js'
 import { registerTemplatesRoutes } from './routes/templates.js'
 import { registerThemeRoutes } from './routes/theme.js'
 import { registerBrandRoutes } from './routes/brand.js'
@@ -856,6 +857,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     })
     const graphDeps = { db, spaces: opts.spaces, providerRegistry: opts.providerRegistry, access, canWrite }
     registerGraphRoutes(app, graphDeps)
+    registerTagRoutes(app, graphDeps)
     registerBacklinkRoutes(app, graphDeps)
     registerReviewRoutes(app, graphDeps)
     registerTemplatesRoutes(app, {
