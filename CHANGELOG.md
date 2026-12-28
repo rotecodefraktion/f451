@@ -66,6 +66,8 @@ when coming from 1.3.x.
 - Wikilinks with an anchor (`[[Page#Heading]]`) keep the anchor (#163).
 - An import update finds pages whose title was changed at the source, so a
   renamed page is updated in place instead of created again (#172).
+- Import and export handle pages without an `id` in the frontmatter; the export to
+  BookStack or a file answered "not known" for them.
 - A wikilink with an alias inside a table cell is written `[[id\|text]]`, so
   the pipe no longer splits the cell.
 
