@@ -80,6 +80,9 @@ test('Klick auf einen anderen Space navigiert dorthin', async () => {
   await newTrigger.click()
   const reopenedMenu = page.getByRole('menu', { name: 'Space wechseln' })
   await expect(reopenedMenu.getByRole('menuitem', { name: BETRIEB.name })).toHaveAttribute('aria-current', 'page')
+  // Close it again: the next test opens it itself.
+  await page.keyboard.press('Escape')
+  await expect(reopenedMenu).toBeHidden()
 })
 
 test('Pfeiltasten navigieren zwischen den Menüeinträgen', async () => {
