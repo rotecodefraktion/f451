@@ -1,69 +1,69 @@
 # @f451/editor
 
-Der headless ProseMirror/Tiptap-Kern des WYSIWYG-Editors (Phase 2b): Schema,
-Markdown&harr;ProseMirror-Konverter und die Validierungs-API, die vor dem
-Moduswechsel prüft, ob ein Dokument verlustfrei editierbar ist. Kein DOM, keine
-`EditorView` — die gesamte Test-Suite läuft in Node-vitest ohne jsdom (der
-Yjs-Pfad der Editor-UI in Phase 2c bleibt dadurch unverbaut, keine
-nicht-JSON-serialisierbaren Attribute).
+The headless ProseMirror/Tiptap core of the WYSIWYG editor (Phase 2b): schema,
+Markdown&harr;ProseMirror converters and the validation API that checks before
+switching modes whether a document can be edited without loss. No DOM, no
+`EditorView` — the whole test suite runs in Node vitest without jsdom (this keeps
+the way open for the Yjs path of the editor UI in Phase 2c, with no
+non-JSON-serializable attributes).
 
-**Eine Markdown-Wahrheit:** Dieses Paket hat KEINE eigene Markdown-Parse- oder
-Stringify-Konfiguration. Parsen läuft über `parseMarkdownTree`, Serialisieren
-über `stringifyMarkdown` — beide aus `@f451/markdown` (derselbe geteilte
-remark-Prozessor wie Lese-Pipeline und Indexer). Kein `markdown-it`, kein
-zweiter `remark`-Aufbau hier.
+**One Markdown truth:** This package has NO Markdown parse or stringify
+configuration of its own. Parsing goes through `parseMarkdownTree`, serialization
+through `stringifyMarkdown` — both from `@f451/markdown` (the same shared remark
+processor as the reading pipeline and the indexer). No `markdown-it`, no second
+`remark` setup here.
 
 ## API
 
-- **`getEditorSchema(): Schema`** — baut das ProseMirror-Schema des
-  Markdown-Dialekts (`editorExtensions()`, s. u.) auf. Grundlage für
-  `markdownToDoc`/`docToMarkdown` und die spätere Tiptap-Instanz der Editor-UI
+- **`getEditorSchema(): Schema`** — builds the ProseMirror schema of the
+  Markdown dialect (`editorExtensions()`, see below). The basis for
+  `markdownToDoc`/`docToMarkdown` and the later Tiptap instance of the editor UI
   (`useEditor`/`new Editor({ extensions: editorExtensions() })`).
-- **`editorExtensions(): Extensions`** — das Tiptap-Extension-Set: Document,
-  Paragraph, Text, Heading (1–6), Bold/Italic/Strike/Code, Link (mit
-  `literal`-Attribut für GFM-Autolink-Literale), Image (block-level),
-  Bullet-/Ordered-/Task-Listen, Tabellen mit Spalten-Alignment, CodeBlock,
-  Blockquote, HorizontalRule, HardBreak sowie zwei eigene Nodes: `Alert`
-  (GFM-Alerts, 5 Typen) und `WikiLink`. Bewusst **kein** `@tiptap/starter-kit`
-  (bündelt History/Dropcursor/Gapcursor — History konkurriert mit Yjs' eigenem
-  Undo-Manager, Phase 2c) und keine Extensions außerhalb des Markdown-Dialekts
-  (kein Underline/TextAlign/Color/Highlight).
-- **`markdownToDoc(body: string): PmNode`** — wandelt Markdown-Body-Text
-  (Frontmatter bereits abgetrennt, s. `splitFrontmatter`) in ein
-  ProseMirror-Dokument um. Wirft `UnsupportedMarkdownError` beim ersten nicht
-  abbildbaren Knoten.
-- **`docToMarkdown(doc: PmNode): string`** — die Inverse: ProseMirror-Dokument
-  zu Markdown-Text, über `stringifyMarkdown` aus `@f451/markdown`.
-- **`collectUnsupported(tree: MdastRoot): UnsupportedFinding[]`** — nicht
-  werfende Sammel-Traversierung: liefert JEDEN nicht abbildbaren mdast-Knoten
-  als `{ type, line }`, statt beim ersten Fund abzubrechen. Grundlage für
-  `checkEditorSupport` (s. u.).
-- **`UnsupportedMarkdownError`** — `{ nodeType, line }`, geworfen von
+- **`editorExtensions(): Extensions`** — the Tiptap extension set: Document,
+  Paragraph, Text, Heading (1–6), Bold/Italic/Strike/Code, Link (with a
+  `literal` attribute for GFM autolink literals), Image (block-level),
+  bullet/ordered/task lists, tables with column alignment, CodeBlock,
+  Blockquote, HorizontalRule, HardBreak and two custom nodes: `Alert`
+  (GFM alerts, 5 types) and `WikiLink`. Deliberately **no** `@tiptap/starter-kit`
+  (it bundles History/Dropcursor/Gapcursor — History competes with Yjs' own
+  undo manager, Phase 2c) and no extensions outside the Markdown dialect
+  (no Underline/TextAlign/Color/Highlight).
+- **`markdownToDoc(body: string): PmNode`** — converts Markdown body text
+  (frontmatter already split off, see `splitFrontmatter`) into a
+  ProseMirror document. Throws `UnsupportedMarkdownError` at the first node that
+  cannot be mapped.
+- **`docToMarkdown(doc: PmNode): string`** — the inverse: ProseMirror document
+  to Markdown text, via `stringifyMarkdown` from `@f451/markdown`.
+- **`collectUnsupported(tree: MdastRoot): UnsupportedFinding[]`** — a
+  non-throwing collecting traversal: returns EVERY mdast node that cannot be
+  mapped as `{ type, line }` instead of stopping at the first hit. The basis for
+  `checkEditorSupport` (see below).
+- **`UnsupportedMarkdownError`** — `{ nodeType, line }`, thrown by
   `markdownToDoc`.
-- **`checkEditorSupport(markdown: string): EditorSupportReport`** — die
-  Validierungs-API dieses Pakets, siehe nächster Abschnitt.
+- **`checkEditorSupport(markdown: string): EditorSupportReport`** — the
+  validation API of this package, see "Validation contract" below.
 
-## Roundtrip-Garantie
+## Round-trip guarantee
 
-`docToMarkdown(markdownToDoc(body))` ist für den gesamten Golden-Korpus aus
-`@f451/markdown` (`packages/markdown/test/fixtures/canonical/`) **byte-identisch**
-zum Original — bewiesen in `test/roundtrip.test.ts`, inklusive aller 5
-GFM-Alert-Typen, `.drawio.svg`-Bildlinks und nackter Autolink-Literale
-(URLs/YouTube-Zeilen). Frontmatter übersteht `splitFrontmatter`/
-`joinFrontmatter` unabhängig davon byte-identisch (Task 1,
-`@f451/markdown`) — der Editor rührt es nicht an.
+`docToMarkdown(markdownToDoc(body))` is **byte-identical** to the original for
+the entire golden corpus from `@f451/markdown`
+(`packages/markdown/test/fixtures/canonical/`) — proven in
+`test/roundtrip.test.ts`, including all 5 GFM alert types, `.drawio.svg` image
+links and bare autolink literals (URLs/YouTube lines). Frontmatter survives
+`splitFrontmatter`/`joinFrontmatter` byte-identically independently of this
+(Task 1, `@f451/markdown`) — the editor does not touch it.
 
-Kanonische Eingaben (Bullet `-`, ATX-Headings, `*kursiv*`/`**fett**`, …)
-bleiben beim Roundtrip unverändert. Nicht-kanonische, aber unterstützte
-Eingaben werden dabei **normalisiert** (nicht verworfen):
+Canonical input (bullet `-`, ATX headings, `*kursiv*`/`**fett**`, …)
+stays unchanged in a round trip. Non-canonical but supported input is
+**normalized** along the way (not discarded):
 
-- `*`/`+`-Bullets &rarr; `-`
-- Setext-Headings (`Titel\n=====`) &rarr; ATX (`# Titel`)
+- `*`/`+` bullets &rarr; `-`
+- Setext headings (`Titel\n=====`) &rarr; ATX (`# Titel`)
 - `_kursiv_` &rarr; `*kursiv*`
-- ein Bild mitten in einem Textabsatz &rarr; eigener Block (Bilder sind in
-  diesem Schema `group: 'block'`, s. `from-markdown.ts`)
+- an image in the middle of a text paragraph &rarr; its own block (images are
+  `group: 'block'` in this schema, see `from-markdown.ts`)
 
-## Nicht unterstützte Syntax
+## Unsupported syntax
 
 These mdast node types cannot be mapped onto the editor schema
 (`markdownToDoc` throws, `checkEditorSupport` reports them as `unsupported`):
@@ -76,29 +76,29 @@ These mdast node types cannot be mapped onto the editor schema
 GFM footnotes (`[^label]` and `[^label]: …`) are supported since 1.2.9 as the
 `footnoteReference` and `footnoteDefinition` nodes.
 
-Ein Dokument mit einem dieser Konstrukte kann weiterhin im **Roh-Text-Modus**
-bearbeitet werden — nur der WYSIWYG-Moduswechsel wird verweigert (s. u.).
+A document with one of these constructs can still be edited in **raw text mode**
+— only the switch to WYSIWYG mode is refused (see below).
 
-## Validierungs-Vertrag: `checkEditorSupport`
+## Validation contract: `checkEditorSupport`
 
-Schutz vor stillem Verlust (Spec): Syntax, die der Editor nicht darstellen
-kann, wird **vor** dem Moduswechsel gemeldet, nicht erst beim Zurückschreiben
-bemerkt. Validierung heißt **warnen und Verlust verhindern, nicht blockieren**
-— nur `unsupported` verweigert den WYSIWYG-Wechsel, alles andere ist eine
-Warnung bei weiterhin möglichem Editieren.
+Protection against silent loss (spec): syntax that the editor cannot represent
+is reported **before** switching modes, not first noticed when writing back.
+Validation means **warn and prevent loss, do not block** — only `unsupported`
+refuses the switch to WYSIWYG, everything else is a warning while editing remains
+possible.
 
 ```ts
 import { checkEditorSupport } from '@f451/editor'
 
-const report = checkEditorSupport(markdown) // volles Dokument, inkl. Frontmatter
+const report = checkEditorSupport(markdown) // full document, including frontmatter
 // report: { canEdit: boolean; findings: SupportFinding[]; canonicalBody?: string }
 ```
 
-`markdown` ist das **volle** Dokument (inklusive optionalem Frontmatter) —
-`checkEditorSupport` trennt es intern per `splitFrontmatter` ab.
-`canonicalBody` ist, wenn gesetzt, NUR der Body (ohne Frontmatter),
-roundtrip-stabil: ein erneuter Aufruf von `checkEditorSupport(canonicalBody)`
-liefert keine weiteren Findings mehr.
+`markdown` is the **full** document (including optional frontmatter) —
+`checkEditorSupport` splits it off internally with `splitFrontmatter`.
+`canonicalBody`, when set, is ONLY the body (without frontmatter) and is
+round-trip stable: calling `checkEditorSupport(canonicalBody)` again yields no
+further findings.
 
 `SupportFinding`:
 
@@ -106,22 +106,22 @@ liefert keine weiteren Findings mehr.
 interface SupportFinding {
   kind: 'unsupported' | 'normalization' | 'frontmatter'
   message: string
-  line?: number // nur bei 'unsupported'
-  nodeType?: string // nur bei 'unsupported'
+  line?: number // only for 'unsupported'
+  nodeType?: string // only for 'unsupported'
 }
 ```
 
-| `kind`          | Bedeutung                                                                              | `canEdit` | `canonicalBody` |
+| `kind`          | Meaning                                                                                 | `canEdit` | `canonicalBody` |
 | --------------- | --------------------------------------------------------------------------------------- | --------- | ---------------- |
-| `unsupported`   | Raw HTML, reference links/images/definitions — cannot be mapped (footnotes are supported since 1.2.9). | `false`   | nie gesetzt       |
-| `normalization` | Roundtrip verändert Bytes (andere Bullets, Setext-Headings, …), aber alles ist abbildbar. | `true`    | gesetzt           |
-| `frontmatter`   | Schemafehler aus `parsePage` (z. B. `"tags: muss eine Liste von Strings sein"`).         | `true`    | nie gesetzt       |
+| `unsupported`   | Raw HTML, reference links/images/definitions — cannot be mapped (footnotes are supported since 1.2.9). | `false`   | never set         |
+| `normalization` | The round trip changes bytes (different bullets, Setext headings, …), but everything can be mapped. | `true`    | set               |
+| `frontmatter`   | Schema error from `parsePage` (e.g. `"tags: muss eine Liste von Strings sein"`, meaning "tags: must be a list of strings"). | `true`    | never set         |
 
-**`unsupported` dominiert:** Liegt auch nur ein einziger nicht abbildbarer
-Knoten vor, ist `canEdit: false` — unabhängig von etwaigen
-`frontmatter`-Findings (Kombinationsfall, s. Tests). Der Report ist immer die
-**vollständige** Befundliste (alle nicht abbildbaren Knoten mit Zeile, alle
-Frontmatter-Fehler) — `checkEditorSupport` bricht nie beim ersten Fund ab.
+**`unsupported` dominates:** if there is even a single node that cannot be
+mapped, `canEdit` is `false` — regardless of any `frontmatter` findings
+(combined case, see tests). The report is always the **complete** list of
+findings (all unmappable nodes with their line, all frontmatter errors) —
+`checkEditorSupport` never stops at the first hit.
 
 ## Tests
 
@@ -130,6 +130,6 @@ pnpm --filter @f451/editor test
 pnpm --filter @f451/editor typecheck
 ```
 
-Reine Modellebene, kein DOM/jsdom — `checkEditorSupport`/`markdownToDoc`/
-`docToMarkdown` arbeiten ausschließlich mit `prosemirror-model` und
+Pure model level, no DOM/jsdom — `checkEditorSupport`/`markdownToDoc`/
+`docToMarkdown` work exclusively with `prosemirror-model` and
 `@f451/markdown`.
