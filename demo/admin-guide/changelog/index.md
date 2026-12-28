@@ -16,6 +16,70 @@ what to do after an upgrade; how to upgrade is described in
 > This page is generated from [CHANGELOG.md](https://github.com/rotecodefraktion/f451/blob/main/CHANGELOG.md)
 > in the f451 repository. Changes belong there.
 
+## 1.5.0 — 2026-12-28
+
+A new graph view, a tag overview, a command palette, bookmarks and recently
+opened pages. Contains the security fixes of 1.4.1. No breaking changes to the
+HTTP API, the MCP tools, the page format or the configuration.
+
+**Operators, after upgrading:**
+1. Run the database migration: `node dist/db/migrate-cli.js` in the API
+   container (see [deploy/BETRIEB.md](https://github.com/rotecodefraktion/f451/blob/main/deploy/BETRIEB.md)). Without it, bookmarks
+   and the history fail.
+2. If you use your own deployment files, set `F451_TRUST_PROXY` for the `mcp`
+   service as well (see 1.4.1).
+
+**Added**
+- Tag overview ([#102](https://github.com/rotecodefraktion/f451/issues/102)): **Tags** in the sidebar lists all tags of a space with
+  the number of pages, nested tags (`sap/hana`) as a tree. A tag leads to its
+  pages, and the tags in the info panel are links now. New routes
+  `GET /api/spaces/:space/tags` and `GET /api/spaces/:space/tags/pages?tag=`.
+- Command palette ([#105](https://github.com/rotecodefraktion/f451/issues/105)): the search dialog (⌘K) also finds commands, such as
+  "New page", "Open reviews", "Toggle light/dark" and switching the space. `>`
+  at the start searches commands only. `GET /api/spaces?canWrite=true` adds
+  `canWrite` to each space.
+- Bookmarks and recently opened pages ([#106](https://github.com/rotecodefraktion/f451/issues/106)): **Bookmark** on a page puts it
+  into a group at the top of the sidebar, across all spaces. The search dialog
+  shows the recently opened pages while its field is empty; the history can be
+  cleared there. New routes `/api/me/bookmarks` and `/api/me/recent` (browser
+  session only, API tokens get a 403). Migration `0016`. Both live only in
+  Postgres, see [deploy/BETRIEB.md](https://github.com/rotecodefraktion/f451/blob/main/deploy/BETRIEB.md).
+
+**Changed**
+- Graph view redesigned ([#98](https://github.com/rotecodefraktion/f451/issues/98)): nodes are coloured by folder, tag or status and
+  keep their shape for the status; pointing at a page lights up its neighbours,
+  titles appear while zooming in, and a selected page can be shown with its
+  neighbourhood only. Edge types, folders and unconnected pages can be hidden.
+  The graph in the info panel looks the same, shows one or two steps and opens
+  the large one at that page. Both graph endpoints return `folders`
+  additionally. New theme tokens `--graph-1` to `--graph-6`.
+
+## 1.4.1 — 2026-12-28
+
+Security patch, no new features. Updating is recommended for every
+installation. No breaking changes to the HTTP API, the MCP tools, the page
+format or the configuration, and no database migration when coming from
+1.4.0.
+
+**Operators:** the `mcp` service now reads `F451_TRUST_PROXY`. The Compose files
+pass it on; with your own deployment files, set it for `mcp` as for `api`.
+Otherwise all agents share one request counter.
+
+**Security**
+- Prepared input could block the API for many seconds: page titles, template
+  and file names, page ids, link targets and theme stylesheets with very long
+  runs of one character. All of it needed write access to a space. These texts
+  are now processed in linear time.
+- The MCP service limits requests per client IP, also without a valid token
+  (300 per minute, new optional setting `F451_RATE_LIMIT_MCP_MAX`; 429 with
+  `Retry-After`).
+- New page ids use an unbiased random choice. Existing ids stay.
+
+**Fixed**
+- The change list of a review showed `&` and `<` as `&#x26;` and `&#x3C;`.
+- `F451_RATE_LIMIT_API_TOKEN_MAX` from `.env` did not reach the API in the
+  Compose stack.
+
 ## 1.4.0 — 2026-12-28
 
 Import from Markdown folders, Obsidian vaults, HTML folders and Office files;
@@ -78,6 +142,32 @@ when coming from 1.3.x.
   BookStack or a file answered "not known" for them.
 - A wikilink with an alias inside a table cell is written `[[id\|text]]`, so
   the pipe no longer splits the cell.
+
+## 1.3.2 — 2026-12-28
+
+Security patch, no new features. Updating is recommended for every
+installation. No breaking changes to the HTTP API, the MCP tools, the page
+format or the configuration, and no database migration when coming from
+1.3.0 or later.
+
+**Operators:** the `mcp` service now reads `F451_TRUST_PROXY`. The Compose files
+pass it on; with your own deployment files, set it for `mcp` as for `api`.
+Otherwise all agents share one request counter.
+
+**Security**
+- Prepared input could block the API for many seconds: page titles, template
+  and file names, page ids, link targets and theme stylesheets with very long
+  runs of one character. All of it needed write access to a space. These texts
+  are now processed in linear time.
+- The MCP service limits requests per client IP, also without a valid token
+  (300 per minute, new optional setting `F451_RATE_LIMIT_MCP_MAX`; 429 with
+  `Retry-After`).
+- New page ids use an unbiased random choice. Existing ids stay.
+
+**Fixed**
+- The change list of a review showed `&` and `<` as `&#x26;` and `&#x3C;`.
+- `F451_RATE_LIMIT_API_TOKEN_MAX` from `.env` did not reach the API in the
+  Compose stack.
 
 ## 1.3.1 — 2026-12-28
 
@@ -175,6 +265,32 @@ configuration beyond the new optional `F451_IMPORT_BOOKSTACK_URLS`.
   hides a tag (`<<b>script>`) can no longer reach the Markdown as HTML; base
   URLs are trimmed without a backtracking regular expression (CodeQL, [#160](https://github.com/rotecodefraktion/f451/issues/160),
   [#161](https://github.com/rotecodefraktion/f451/issues/161)).
+
+## 1.2.16 — 2026-12-28
+
+Security patch, no new features. Updating is recommended for every
+installation. No breaking changes to the HTTP API, the MCP tools, the page
+format or the configuration, and no database migration when coming from
+1.2.14 or later.
+
+**Operators:** the `mcp` service now reads `F451_TRUST_PROXY`. The Compose files
+pass it on; with your own deployment files, set it for `mcp` as for `api`.
+Otherwise all agents share one request counter.
+
+**Security**
+- Prepared input could block the API for many seconds: page titles, template
+  and file names, page ids, link targets and theme stylesheets with very long
+  runs of one character. All of it needed write access to a space. These texts
+  are now processed in linear time.
+- The MCP service limits requests per client IP, also without a valid token
+  (300 per minute, new optional setting `F451_RATE_LIMIT_MCP_MAX`; 429 with
+  `Retry-After`).
+- New page ids use an unbiased random choice. Existing ids stay.
+
+**Fixed**
+- The change list of a review showed `&` and `<` as `&#x26;` and `&#x3C;`.
+- `F451_RATE_LIMIT_API_TOKEN_MAX` from `.env` did not reach the API in the
+  Compose stack.
 
 ## 1.2.15 — 2026-12-28
 
