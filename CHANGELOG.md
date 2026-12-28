@@ -8,6 +8,21 @@ with a new major version.
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-28
+
+Import from Markdown folders, Obsidian vaults, HTML folders and Office files;
+export to Word, PowerPoint, Excel and PDF. No breaking changes to the HTTP API,
+the MCP tools, the page format or the configuration, and no database migration
+when coming from 1.3.x.
+
+**Operators, after upgrading:**
+1. The stack has a new service, `convert` (headless LibreOffice, image
+   `f451-convert`, about 1.2 GB, capped at 1 GB of memory). It starts with the
+   Compose files. To run without it, set `F451_CONVERT_URL` to an empty value;
+   Office import and file export are then off.
+2. Run `POST /admin/reindex` once, so that existing links to a heading keep
+   their anchor (#163).
+
 ### Added
 - File import: `f451-import markdown` and `f451-import obsidian` import a
   Markdown folder or an Obsidian vault (directory or ZIP) as drafts with
@@ -51,6 +66,8 @@ with a new major version.
 - Wikilinks with an anchor (`[[Page#Heading]]`) keep the anchor (#163).
 - An import update finds pages whose title was changed at the source, so a
   renamed page is updated in place instead of created again (#172).
+- Import and export handle pages without an `id` in the frontmatter; the export to
+  BookStack or a file answered "not known" for them.
 - A wikilink with an alias inside a table cell is written `[[id\|text]]`, so
   the pipe no longer splits the cell.
 
@@ -479,6 +496,7 @@ f451 License 1.1 — PolyForm Shield 1.0.0 with additional conditions: free to
 use, change and share, also commercially; a separate license is needed only to
 sell f451 or offer it as a paid hosted service. See `LICENSE.md`.
 
+[1.4.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.4.0
 [1.3.1]: https://github.com/rotecodefraktion/f451/releases/tag/v1.3.1
 [1.3.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.3.0
 [1.2.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.2.0

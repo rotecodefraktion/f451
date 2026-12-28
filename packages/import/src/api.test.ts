@@ -27,6 +27,17 @@ describe('F451Api', () => {
     expect(await new F451Api('http://x', 't', fetchImpl).getDraft('p-1')).toBeNull()
   })
 
+  it('encodes the slashes of a path-based page id', async () => {
+    const { fetchImpl, calls } = stub([{ status: 200, text: '# A' }, { status: 404 }])
+    const api = new F451Api('http://x', 't', fetchImpl)
+    await api.raw('path:s/a/index.md')
+    await api.media('path:s/a/index.md', 'b.png', 'main')
+    expect(calls.map((c) => c.url)).toEqual([
+      'http://x/api/pages/path%3As%2Fa%2Findex.md/raw',
+      'http://x/media/path%3As%2Fa%2Findex.md/b.png?ref=main',
+    ])
+  })
+
   it('retries 5xx three times then throws F451ApiError', async () => {
     const { fetchImpl, calls } = stub([{ status: 502 }, { status: 502 }, { status: 502 }])
     const api = new F451Api('http://x', 't', fetchImpl, { retryDelayMs: 0 })

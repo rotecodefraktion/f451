@@ -329,7 +329,7 @@ deploy() {
   F451_VERSION="$(git -C "$REPO" describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)"
   export F451_VERSION="${F451_VERSION:-dev}"
   say "Version $F451_VERSION"
-  compose build web api mcp
+  compose build web api mcp convert
   compose up -d postgres forgejo caddy
   maintenance on
   trap 'maintenance off' EXIT
