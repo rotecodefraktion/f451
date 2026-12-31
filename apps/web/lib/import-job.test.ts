@@ -9,8 +9,10 @@ import {
   isJobView,
   parseImportOffer,
   nextState,
+  pollResult,
   progressPercent,
   reportFileName,
+  startErrorKey,
   storageKey,
   type JobView,
   type PanelState,
@@ -84,6 +86,30 @@ describe('isJobView', () => {
     ['done', { done: undefined }],
   ])('rejects a view with a wrong %s', (_label, over) => {
     expect(isJobView({ ...view(), ...over })).toBe(false)
+  })
+})
+
+describe('pollResult', () => {
+  it('reads a job view and a missing job', () => {
+    expect(pollResult({ status: 200, body: view() })).toEqual({ status: 200, view: view() })
+    expect(pollResult({ status: 404, body: {} })).toEqual({ status: 404 })
+  })
+
+  it.each([
+    [200, {}],
+    [401, {}],
+    [502, {}],
+  ])('treats %s with a foreign body as transient', (status, body) => {
+    expect(pollResult({ status, body })).toEqual({ status: 'error' })
+  })
+})
+
+describe('startErrorKey', () => {
+  it('names the refusals every job shares', () => {
+    expect(startErrorKey(429)).toBe('import.errors.full')
+    expect(startErrorKey(403)).toBe('import.errors.forbidden')
+    expect(startErrorKey(404)).toBe('import.errors.notFound')
+    expect(startErrorKey(400)).toBeNull()
   })
 })
 

@@ -1,0 +1,22 @@
+{
+  "name": "@f451/clipper",
+  "version": "1.6.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@mozilla/readability": "0.6.0"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "@types/chrome": "0.3.10",
+    "esbuild": "^0.28.1",
+    "fflate": "^0.8.3",
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.12"
+  }
+}
