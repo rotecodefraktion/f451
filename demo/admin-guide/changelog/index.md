@@ -36,6 +36,9 @@ what to do after an upgrade; how to upgrade is described in
   space and parent page and create a draft, with source and date in its first
   line. The extension needs no token. Its ZIP files are attached to the release;
   [apps/clipper](https://github.com/rotecodefraktion/f451/blob/main/apps/clipper/README.md) describes how to load it.
+- Page list with change marks for clients that keep a copy of a space, such as the
+  new [Obsidian plugin](https://github.com/rotecodefraktion/f451-obsidian) ([#96](https://github.com/rotecodefraktion/f451/issues/96)):
+  `GET /api/spaces/:space/pages`.
 - MCP tool `request_deletion` ([#156](https://github.com/rotecodefraktion/f451/issues/156)): an agent can request the deletion of a page.
   Nothing is deleted until a person releases the review.
 
