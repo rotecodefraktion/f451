@@ -243,6 +243,68 @@ function rehypeHeadingIds() {
   }
 }
 
+// --- hast transform: prefix ids from inline HTML (#118) --------------------------------
+//
+// The sanitizer leaves ids alone (see baseSanitizeSchema), so without this step an
+// inline `<a id="setup">` could shadow a heading or clobber a DOM property. Every id on
+// a non-heading element gets `user-content-`; links to it on the same page follow.
+// Runs after rehypeHeadingIds: whether a link means a heading or an inline anchor can
+// only be decided once the heading slugs exist.
+
+const ID_PREFIX = 'user-content-'
+
+/** Percent-decoded fragment; a malformed escape is returned as it is (never throws). */
+function decodeFragment(fragment: string): string {
+  try {
+    return decodeURIComponent(fragment)
+  } catch {
+    return fragment
+  }
+}
+
+/** Attributes (as hast properties) holding a space-separated list of ids that the
+ *  sanitizer passes through unprefixed; `aria-labelledby` it prefixes itself. */
+const ID_LIST_PROPERTIES = ['ariaDescribedBy', 'headers', 'htmlFor']
+
+function rehypePrefixInlineIds() {
+  return (tree: any): void => {
+    // Ids that stay bare: heading slugs and the footnote label. A reference means these
+    // even when an inline element asked for the same id.
+    const bareIds = new Set<string>()
+    const prefixedIds = new Set<string>()
+    visit(tree, 'element', (node: any, _index: number | undefined, parent: any) => {
+      const id = node.properties?.id
+      if (typeof id !== 'string' || id === '') return
+      // GFM footnotes are already prefixed by remark-rehype, except for their label.
+      const isFootnoteLabel =
+        id === 'footnote-label' && parent?.tagName === 'section' && parent.properties?.dataFootnotes !== undefined
+      if (HEADING_TAGS.has(node.tagName) || isFootnoteLabel) {
+        bareIds.add(id)
+        return
+      }
+      if (id.startsWith(ID_PREFIX)) return
+      node.properties.id = ID_PREFIX + id
+      prefixedIds.add(id)
+    })
+    if (prefixedIds.size === 0) return
+    const isPrefixed = (id: string): boolean => prefixedIds.has(id) && !bareIds.has(id)
+    visit(tree, 'element', (node: any) => {
+      const properties = node.properties ?? {}
+      const href = properties.href
+      if (typeof href === 'string' && href.startsWith('#')) {
+        const fragment = href.slice(1)
+        if (isPrefixed(decodeFragment(fragment))) properties.href = `#${ID_PREFIX}${fragment}`
+      }
+      for (const name of ID_LIST_PROPERTIES) {
+        const value = properties[name]
+        if (typeof value !== 'string' && !Array.isArray(value)) continue
+        const ids: string[] = Array.isArray(value) ? value.map(String) : value.split(/\s+/)
+        if (ids.some(isPrefixed)) properties[name] = ids.map((id) => (isPrefixed(id) ? ID_PREFIX + id : id))
+      }
+    })
+  }
+}
+
 // --- hast transform: empty footnote label ---------------------------------------------
 //
 // The visible label text follows the UI language, not the page language: it comes from
@@ -298,9 +360,9 @@ function withMergedClassNames(list: AttributeEntry[] | undefined, extra: string[
 // normale Seiten.
 export const baseSanitizeSchema: SanitizeSchema = (() => {
   const base = structuredClone(defaultSchema)
-  // Default-Schema prefixt id/name via clobberPrefix ('user-content-') zum Schutz vor
-  // DOM-Clobbering. Heading-IDs müssen aber exakt dem slugify-Ergebnis entsprechen,
-  // damit sie mit den ToC-Slugs aus parsePage übereinstimmen.
+  // The default schema prefixes id/name via clobberPrefix ('user-content-') against DOM
+  // clobbering. Heading ids must equal the slugify result, though, to match the ToC slugs
+  // from parsePage — so ids are exempt here and rehypePrefixInlineIds prefixes the others.
   // aria-describedby references an id; since ids are no longer prefixed, prefixing the
   // reference would make it point nowhere (GFM footnote refs -> `#footnote-label`).
   base.clobber = (base.clobber ?? []).filter((name) => name !== 'id' && name !== 'ariaDescribedBy')
@@ -382,6 +444,7 @@ export function renderHtml(markdown: string, opts: RenderOptions): string {
     .use(rehypeEmptyFootnoteLabel)
     .use(rehypeMinifyWhitespace)
     .use(rehypeHeadingIds)
+    .use(rehypePrefixInlineIds)
     .use(rehypeCodeLang)
     .use(rehypeSanitize, baseSanitizeSchema)
     .use(rehypeStringify)
