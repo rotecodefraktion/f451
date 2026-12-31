@@ -165,7 +165,23 @@ describe('loadObsidianTree', () => {
     expect(find(tree.root, 'sub').children.map((n) => n.title)).toEqual(['Deep'])
     expect(find(tree.root, 'Start').sourceRef).toEqual({ type: 'obsidian', id: 'obsidian:Home.md' })
     expect(find(tree.root, 'Start').tags).toEqual(['a', 'b'])
-    expect(tree.droppedFrontmatter).toEqual({ aliases: 1 })
+    expect(find(tree.root, 'Start').aliases).toEqual(['x'])
+    expect(find(tree.root, 'Note').aliases).toEqual([])
+    expect(tree.droppedFrontmatter).toEqual({})
+  })
+
+  it('takes a single string and the older `alias` key; an empty value gives none', async () => {
+    const tree = await loadObsidianTree(
+      memSource({
+        'one.md': '---\naliases: Project X, phase 2\n---\n',
+        'old.md': '---\nalias: [a, b]\naliases: [b]\n---\n',
+        'empty.md': '---\naliases:\n---\n',
+      }),
+    )
+    expect(find(tree.root, 'one').aliases).toEqual(['Project X, phase 2'])
+    expect(find(tree.root, 'old').aliases).toEqual(['a', 'b'])
+    expect(find(tree.root, 'empty').aliases).toEqual([])
+    expect(tree.droppedFrontmatter).toEqual({})
   })
 
   it('resolves wikilinks by file name, not by title, and keeps the link text', async () => {

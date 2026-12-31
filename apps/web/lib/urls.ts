@@ -350,3 +350,21 @@ export function apiPageRawPath(pageId: string, opts?: { download?: boolean }): s
 export function apiPageBacklinksPath(pageId: string): string {
   return `/api/pages/${encodeURIComponent(pageId)}/backlinks`
 }
+
+/** API path of the document outline around a page
+ *  (`GET /api/pages/:id/outline`, f451#174). Encoding as in {@link wikiPageHref}. */
+export function apiPageOutlinePath(pageId: string): string {
+  return `/api/pages/${encodeURIComponent(pageId)}/outline`
+}
+
+/** API path of the unlinked mentions of a page
+ *  (`GET /api/pages/:id/mentions`, f451#99). Encoding as in {@link wikiPageHref}. */
+export function apiPageMentionsPath(pageId: string): string {
+  return `/api/pages/${encodeURIComponent(pageId)}/mentions`
+}
+
+/** API path that links a mention of this page in a source page
+ *  (`POST /api/pages/:id/mentions/link`, f451#99). */
+export function apiPageMentionsLinkPath(pageId: string): string {
+  return `${apiPageMentionsPath(pageId)}/link`
+}

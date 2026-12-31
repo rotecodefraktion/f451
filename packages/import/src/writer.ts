@@ -433,10 +433,11 @@ export async function importTree(
       const markdown = rewriteLinks(replaceRefs(node.markdown, refs), ids)
       const source = stamped(node.sourceRef)
       const content = isNew
-        ? buildPageContent({ id: pageId, title: node.title, tags: node.tags, source, body: markdown })
+        ? buildPageContent({ id: pageId, title: node.title, tags: node.tags, aliases: node.aliases, source, body: markdown })
         : mergeIntoExisting(existingContent, {
             title: node.title,
             tags: node.tags,
+            aliases: node.aliases,
             body: markdown,
             ...(source.origin ? { origin: source.origin } : {}),
           })
@@ -446,6 +447,7 @@ export async function importTree(
         importUnchanged(existingContent, {
           title: node.title,
           tags: node.tags,
+          aliases: node.aliases,
           body: markdown,
           ...(source.origin ? { origin: source.origin } : {}),
         })

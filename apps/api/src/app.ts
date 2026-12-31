@@ -44,8 +44,10 @@ import { createClassificationGate } from './auth/classification-gate.js'
 import { registerGraphRoutes } from './routes/graph.js'
 import { registerLocksRoutes } from './routes/locks.js'
 import { registerMediaRoutes } from './routes/media.js'
+import { registerMentionLinkRoute, registerMentionRoutes } from './routes/mentions.js'
 import { registerMetadataSchemaRoutes } from './routes/metadata-schema.js'
 import { registerMovePageRoute } from './routes/move-page.js'
+import { registerOutlineRoutes } from './routes/outline.js'
 import { registerPagesRoutes } from './routes/pages.js'
 import { registerReorderRoute } from './routes/reorder.js'
 import { registerSearchRoutes } from './routes/search.js'
@@ -860,6 +862,8 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     registerGraphRoutes(app, graphDeps)
     registerTagRoutes(app, graphDeps)
     registerBacklinkRoutes(app, graphDeps)
+    registerMentionRoutes(app, graphDeps)
+    registerOutlineRoutes(app, graphDeps)
     registerReviewRoutes(app, graphDeps)
     // Bookmarks and recently opened pages (#106): per user, so only with auth.
     if (access) registerMePagesRoutes(app, { db, spaces: opts.spaces, access })
@@ -931,6 +935,16 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
         canWrite,
         getUserProvider: userProvider,
         publicBaseUrl: opts.publicBaseUrl,
+      })
+      // Link an unlinked mention (f451#99): new draft plus review on the source page.
+      registerMentionLinkRoute(app, {
+        db,
+        spaces: opts.spaces,
+        access,
+        canWrite,
+        getUserProvider: userProvider,
+        publicBaseUrl: opts.publicBaseUrl,
+        providerRegistry: opts.providerRegistry,
       })
       // Seitenanlage (Phase 2d Task 5, `POST /api/pages`) teilt sich dieselben
       // Deps/Gate-Basis (`resolveNewPageWriteContext`, `routes/drafts.ts`).

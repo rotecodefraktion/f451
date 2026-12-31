@@ -30,6 +30,9 @@ export interface PageFrontmatter {
   lang?: string
   relations: Record<string, string[]>
   archived?: boolean
+  /** Other names of the page, used to find mentions of it (`mentions.ts`). They do not
+   *  resolve as link targets. `undefined` when none are given. */
+  aliases?: string[]
   /** Security classification of the page (`classification.ts`). `undefined`
    *  = not set; the space default applies if the space enables classes. */
   classification?: Classification

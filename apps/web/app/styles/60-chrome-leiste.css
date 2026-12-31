@@ -102,6 +102,43 @@
   text-decoration: none;
   border-color: var(--color-border-strong);
 }
+/* Document outline (`components/document-outline.tsx`, f451#174): the top page
+   and its subpages, each with its headings. Its own class, not `.toc`: chapter
+   numbers and progress line belong to the page's own table of contents. */
+.doc-outline,
+.doc-outline ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+}
+.doc-outline li[data-sub],
+.doc-outline ul {
+  padding-left: var(--space-3);
+}
+.doc-outline a {
+  display: block;
+  padding: var(--space-1) 0;
+  color: var(--color-text);
+  line-height: var(--leading-ui);
+  overflow-wrap: anywhere;
+}
+.doc-outline ul a {
+  color: var(--color-text-muted);
+}
+.doc-outline a:hover {
+  color: var(--color-text);
+  text-decoration: none;
+}
+.doc-outline a[aria-current='page'] {
+  color: var(--color-accent);
+  font-weight: var(--weight-strong);
+}
+.doc-outline-more {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -185,5 +222,35 @@
   font-size: var(--text-xs);
   color: var(--color-text-muted);
   line-height: var(--leading-ui);
+}
+/* Unlinked mentions (`components/unlinked-mentions.tsx`, f451#99): the list
+   looks like the backlinks, with an action under each excerpt. */
+.mentions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+}
+.mentions li + li {
+  margin-top: var(--space-3);
+}
+.mentions-action {
+  margin-top: var(--space-2);
+}
+.mentions-status,
+.mentions-error {
+  font-size: var(--text-xs);
+  line-height: var(--leading-ui);
+}
+.mentions-status {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+}
+.mentions-status:empty {
+  margin: 0;
+}
+.mentions-error {
+  margin: var(--space-1) 0 0;
+  color: var(--color-danger);
 }
 

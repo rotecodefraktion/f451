@@ -99,6 +99,9 @@ export const read = {
   rail: {
     ariaLabel: 'Seiteninformationen',
     toc: 'Inhaltsverzeichnis',
+    // Outline across the subpages (`components/document-outline.tsx`, f451#174).
+    document: 'Dokument',
+    documentTruncated: 'Nur die ersten {count} Seiten werden angezeigt.',
     tags: 'Tags',
     metadata: 'Metadaten',
     status: 'Status',
@@ -109,6 +112,26 @@ export const read = {
     linksTo: 'Verweist auf',
     // Backlinks section with excerpts (`components/backlinks.tsx`, f451#97).
     backlinks: 'Verlinkt von',
+  },
+  // Unlinked mentions section (`components/unlinked-mentions.tsx`, f451#99).
+  mentions: {
+    title: 'Unverlinkte Erwähnungen',
+    show: 'Unverlinkte Erwähnungen anzeigen',
+    loading: 'Wird gesucht …',
+    empty: 'Keine unverlinkten Erwähnungen',
+    loadError: 'Die Erwähnungen konnten nicht geladen werden.',
+    count_one: '{count} unverlinkte Erwähnung',
+    count_other: '{count} unverlinkte Erwähnungen',
+    link: 'Verlinken',
+    linkLabel: 'Erwähnung in „{title}“ verlinken',
+    linking: 'Wird verlinkt …',
+    viewReview: 'Prüfung ansehen →',
+    errors: {
+      draftPending: 'Diese Seite hat einen offenen Entwurf, deshalb wurde nichts verlinkt.',
+      noMention: 'Auf dieser Seite gibt es keine Stelle, die sich verlinken lässt.',
+      forbidden: 'Du darfst diese Seite nicht ändern.',
+      linkFailed: 'Der Verweis konnte nicht angelegt werden.',
+    },
   },
   // Phone stand-in for the graph view (`components/graph/graph-phone-list.tsx`, f451#1).
   graph: {

@@ -31,6 +31,9 @@ export interface ImportNode {
    *  placeholders until the writer knows the f451 ids. */
   markdown: string
   tags: string[]
+  /** Other names of the page. Undefined when the source has no notion of them:
+   *  an update then keeps the page's aliases; an empty list removes them. */
+  aliases?: string[]
   children: ImportNode[]
   media: ImportMedia[]
   /** Sort key among siblings, ascending. */

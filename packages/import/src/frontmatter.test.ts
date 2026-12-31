@@ -64,6 +64,26 @@ describe('mergeIntoExisting', () => {
   })
 })
 
+describe('aliases', () => {
+  const existing = '---\nid: p-abc\ntitle: T\naliases: Old\n---\n\nbody\n'
+  const page = { title: 'T', tags: [], body: 'body\n' }
+  it('writes them on a new page, and nothing for an empty list', () => {
+    const out = buildPageContent({ id: 'p-abc', ...page, aliases: ['A'], source })
+    expect(out).toContain('aliases:\n  - A')
+    expect(buildPageContent({ id: 'p-abc', ...page, aliases: [], source })).not.toContain('aliases')
+  })
+  it('replaces, removes or keeps them on an update', () => {
+    expect(mergeIntoExisting(existing, { ...page, aliases: ['New'] })).toContain('aliases:\n  - New')
+    expect(mergeIntoExisting(existing, { ...page, aliases: [] })).not.toContain('aliases')
+    expect(mergeIntoExisting(existing, page)).toContain('aliases: Old')
+  })
+  it('sees a changed alias list', () => {
+    expect(importUnchanged(existing, { ...page, aliases: ['Old'] })).toBe(true)
+    expect(importUnchanged(existing, { ...page, aliases: [] })).toBe(false)
+    expect(importUnchanged(existing, page)).toBe(true)
+  })
+})
+
 describe('importUnchanged', () => {
   const existing = '---\nid: p-abc\ntitle: T\ntags:\n  - a\nversion: 1.0.0\n---\n\nbody\n'
   it('ignores front matter the import does not own', () => {

@@ -87,6 +87,8 @@ export const read: Messages['read'] = {
   rail: {
     ariaLabel: 'Page information',
     toc: 'Table of contents',
+    document: 'Document',
+    documentTruncated: 'Only the first {count} pages are shown.',
     tags: 'Tags',
     metadata: 'Metadata',
     status: 'Status',
@@ -95,6 +97,26 @@ export const read: Messages['read'] = {
     relatedPages: 'Related pages',
     linksTo: 'Links to',
     backlinks: 'Backlinks',
+  },
+  // Unlinked mentions section (`components/unlinked-mentions.tsx`, f451#99).
+  mentions: {
+    title: 'Unlinked mentions',
+    show: 'Show unlinked mentions',
+    loading: 'Searching …',
+    empty: 'No unlinked mentions',
+    loadError: 'The mentions could not be loaded.',
+    count_one: '{count} unlinked mention',
+    count_other: '{count} unlinked mentions',
+    link: 'Link',
+    linkLabel: 'Link the mention in “{title}”',
+    linking: 'Linking …',
+    viewReview: 'View review →',
+    errors: {
+      draftPending: 'This page has an open draft, so nothing was linked.',
+      noMention: 'There is no place in this page that can be linked.',
+      forbidden: 'You may not change this page.',
+      linkFailed: 'The link could not be created.',
+    },
   },
   graph: {
     phoneHint: 'The graph view is available on tablets and computers.',
