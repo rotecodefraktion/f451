@@ -21,6 +21,11 @@ with a new major version.
   panel shows the parent page, its subpages and their main headings. In a long
   outline only the headings of the current page are open. New route
   `GET /api/pages/:id/outline`.
+- Web clipper (#107): a browser extension for Chrome, Edge and Firefox hands a web
+  page, or the selected part of it, to the new page `/clip`. There you choose
+  space and parent page and create a draft, with source and date in its first
+  line. The extension needs no token. Its ZIP files are attached to the release;
+  [apps/clipper](apps/clipper/README.md) describes how to load it.
 - MCP tool `request_deletion` (#156): an agent can request the deletion of a page.
   Nothing is deleted until a person releases the review.
 
