@@ -28,9 +28,8 @@ export type WriterApi = Pick<
 /** On a 409 from `createPage`, the id of the conflicting page if its draft
  *  carries the same origin as `node`; otherwise null. */
 async function sameOriginDraft(api: WriterApi, e: unknown, node: ImportNode): Promise<string | null> {
-  if (!(e instanceof F451ApiError) || e.status !== 409) return null
-  const pageId = (e.body as { pageId?: unknown } | null)?.pageId
-  if (typeof pageId !== 'string') return null
+  const pageId = conflictingPage(e)
+  if (!pageId) return null
   try {
     const draft = await api.getDraft(pageId)
     const source = draft ? readSource(draft.content) : null
@@ -90,6 +89,13 @@ function replaceRefs(markdown: string, refs: Map<string, string>): string {
   const keys = [...refs.keys()].filter((k) => refs.get(k) !== k).sort((a, b) => b.length - a.length)
   if (keys.length === 0) return markdown
   return markdown.replace(new RegExp(keys.map(escapeRegExp).join('|'), 'g'), (k) => refs.get(k)!)
+}
+
+/** The page that is in the way when `createPage` answers 409. */
+function conflictingPage(e: unknown): string | undefined {
+  if (!(e instanceof F451ApiError) || e.status !== 409) return undefined
+  const pageId = (e.body as { pageId?: unknown } | null)?.pageId
+  return typeof pageId === 'string' ? pageId : undefined
 }
 
 function describe(e: unknown): string {
@@ -254,11 +260,11 @@ export async function importTree(
 
   const failedIds = new Set<string>()
   const openReview = new Set<string>()
-  const fail = (node: ImportNode, reason: string, pageId?: string) => {
+  const fail = (node: ImportNode, reason: string, pageId?: string, existingId?: string) => {
     const sourceId = node.sourceRef.id
     failedIds.add(sourceId)
     report.failed.push({ sourceId, title: node.title, reason, ...(pageId ? { pageId } : {}) })
-    onEvent({ kind: 'page', sourceId, title: node.title, status: 'failed', reason, ...(pageId ? { pageId } : {}) })
+    onEvent({ kind: 'page', sourceId, title: node.title, status: 'failed', reason, ...(pageId ? { pageId } : {}), ...(existingId ? { existingId } : {}) })
   }
   const skip = (node: ImportNode, pageId: string, reason: string) => {
     const sourceId = node.sourceRef.id
@@ -326,7 +332,7 @@ export async function importTree(
       if (existingId) {
         ids.set(sid, existingId)
         openReview.add(sid)
-      } else fail(node, describe(e))
+      } else fail(node, describe(e), undefined, conflictingPage(e))
     }
   }
 

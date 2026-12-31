@@ -283,10 +283,12 @@ describe('importTree', () => {
     api.createPage.mockRejectedValue(new F451ApiError('conflict', 409, { error: 'exists', pageId: 'p-other' }))
     api.getDraft.mockResolvedValue({ baseSha: 's', content: '---\nid: p-other\n---\n\nmine\n' })
 
-    const report = await importTree(tree([node('1', 'Same')]), TARGET, api, OPTS, () => {})
+    const events: ImportEvent[] = []
+    const report = await importTree(tree([node('1', 'Same')]), TARGET, api, OPTS, (e) => events.push(e))
 
     expect(report.failed.map((r) => r.sourceId)).toEqual(['1'])
     expect(report.skipped).toEqual([])
+    expect(events).toContainEqual(expect.objectContaining({ status: 'failed', existingId: 'p-other' }))
   })
 
   it('records a 409 on create as failed and does not reuse the other page', async () => {

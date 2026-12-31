@@ -11,6 +11,7 @@ import { fromHtml } from 'hast-util-from-html'
 import { toHtml } from 'hast-util-to-html'
 import { zipBlob } from './folder-zip'
 import { eventHref, type JobView } from './import-job'
+import { wikiPageReviewHref } from './urls'
 
 export const CLIP_MESSAGE = 'f451-clip'
 /** The page's answer; the extension repeats its message until it sees this. */
@@ -238,7 +239,11 @@ export function buildClipZip(
   return { blob: zipBlob(zipSync(files, { level: 0 })), name: `${base}.zip` }
 }
 
-export type ClipOutcome = { kind: 'done'; href: string } | { kind: 'failed'; reason: string | null }
+export type ClipOutcome =
+  | { kind: 'done'; href: string }
+  /** A page or draft with the same path is in the way. */
+  | { kind: 'exists'; href: string }
+  | { kind: 'failed'; reason: string | null }
 
 /** What a finished import job means for its one page. A job also ends as
  *  `done` when the page failed, so the page's event decides. */
@@ -247,5 +252,8 @@ export function clipOutcome(view: JobView): ClipOutcome {
     const href = eventHref(view.space, event)
     if (href) return { kind: 'done', href }
   }
+  const existingId = view.events.find((e) => e.existingId)?.existingId
+  // The review address leads on to the page if there is no open review.
+  if (existingId) return { kind: 'exists', href: wikiPageReviewHref(view.space, existingId) }
   return { kind: 'failed', reason: view.events.find((e) => e.reason)?.reason ?? null }
 }

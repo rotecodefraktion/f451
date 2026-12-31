@@ -106,6 +106,8 @@ export type ImportEvent =
       status: 'created' | 'updated' | 'skipped' | 'failed' | 'cancelled'
       pageId?: string
       reason?: string
+      /** Failed pages: the page or draft that already has the same path. */
+      existingId?: string
     }
   | { kind: 'media'; sourceId: string; name: string; status: 'uploaded' | 'skipped'; reason?: string }
   /** Marks the start of a stretch without page events: `creating` (pass one),

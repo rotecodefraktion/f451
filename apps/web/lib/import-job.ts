@@ -24,6 +24,8 @@ export interface JobEvent {
   reason?: string
   /** Set by the API: the published page or its open review; absent → no link. */
   link?: 'page' | 'review'
+  /** Failed pages: the page or draft that already has the same path. */
+  existingId?: string
 }
 
 export interface JobView {

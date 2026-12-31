@@ -14,6 +14,7 @@ export interface Video {
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/
 const PLAYER_DATA = 'ytInitialPlayerResponse = '
+const PAGE_DATA = 'ytInitialData = '
 
 /** The video a YouTube address shows; `undefined` for every other address.
  *  Expects a valid address, such as `location.href`. */
@@ -30,23 +31,25 @@ export function watchAddress(id: string): string {
   return `https://www.youtube.com/watch?v=${id}`
 }
 
-/** Reads the video from the source of its page. */
+/** Reads the video from the source of its page. YouTube may show title and
+ *  description translated; what it shows counts, the original is the fallback. */
 export function readVideo(source: string, id: string): Video | undefined {
-  const data = playerData(source)
+  const data = scriptData<PlayerData>(source, PLAYER_DATA)
   const details = data?.videoDetails
   // Without the check a consent or error page could pass as the video.
   if (details?.videoId !== id || typeof details.title !== 'string') return undefined
+  const shown = shownTexts(scriptData<PageData>(source, PAGE_DATA))
   const facts = data?.microformat?.playerMicroformatRenderer
   return {
     id,
-    title: details.title,
+    title: shown.title || details.title,
     channel: details.author ?? '',
     channelAddress: isWebAddress(facts?.ownerProfileUrl)
       ? facts.ownerProfileUrl.replace(/^http:/, 'https:')
       : undefined,
     published: /^\d{4}-\d{2}-\d{2}/.exec(facts?.publishDate ?? '')?.[0],
     seconds: Number(details.lengthSeconds) || 0,
-    description: details.shortDescription ?? '',
+    description: shown.description ?? details.shortDescription ?? '',
   }
 }
 
@@ -61,14 +64,67 @@ interface PlayerData {
   microformat?: { playerMicroformatRenderer?: { ownerProfileUrl?: string; publishDate?: string } }
 }
 
-function playerData(source: string): PlayerData | undefined {
-  const start = source.indexOf(PLAYER_DATA)
+interface PageData {
+  contents?: { twoColumnWatchNextResults?: { results?: { results?: { contents?: PageSection[] } } } }
+}
+
+interface PageSection {
+  videoPrimaryInfoRenderer?: { title?: { runs?: { text?: string }[] } }
+  videoSecondaryInfoRenderer?: { attributedDescription?: { content?: string; commandRuns?: LinkRun[] } }
+}
+
+interface LinkRun {
+  startIndex: number
+  length: number
+  onTap?: { innertubeCommand?: { commandMetadata?: { webCommandMetadata?: { url?: string } } } }
+}
+
+function shownTexts(data: PageData | undefined): { title?: string; description?: string } {
+  const sections = data?.contents?.twoColumnWatchNextResults?.results?.results?.contents ?? []
+  const title = sections.find((section) => section.videoPrimaryInfoRenderer)?.videoPrimaryInfoRenderer?.title
+  const description = sections.find((section) => section.videoSecondaryInfoRenderer)?.videoSecondaryInfoRenderer
+    ?.attributedDescription
+  return {
+    title: title?.runs?.map((run) => run.text ?? '').join(''),
+    description:
+      description?.content === undefined
+        ? undefined
+        : withFullAddresses(description.content, description.commandRuns ?? []),
+  }
+}
+
+/** YouTube shortens addresses and shows videos by their title. Puts the whole
+ *  address there; times and hashtags stay as they are. */
+function withFullAddresses(text: string, runs: LinkRun[]): string {
+  let result = ''
+  let end = 0
+  for (const { startIndex, length, onTap } of [...runs].sort((a, b) => a.startIndex - b.startIndex)) {
+    const shown = text.slice(startIndex, startIndex + length)
+    const target = onTap?.innertubeCommand?.commandMetadata?.webCommandMetadata?.url
+    if (startIndex < end || !target || /^\s*(?:#|[\d:]+\s*$)/.test(shown)) continue
+    result += `${text.slice(end, startIndex)}${/^\s/.test(shown) ? ' ' : ''}${linkedAddress(target)}${/\s$/.test(shown) ? ' ' : ''}`
+    end = startIndex + length
+  }
+  return result + text.slice(end)
+}
+
+/** The address a link leads to, without YouTube's detour and tracking. */
+function linkedAddress(target: string): string {
+  const url = new URL(target, 'https://www.youtube.com')
+  const beyond = url.pathname === '/redirect' ? url.searchParams.get('q') : null
+  if (beyond && isWebAddress(beyond)) return beyond
+  url.searchParams.delete('pp')
+  return url.href
+}
+
+function scriptData<T>(source: string, name: string): T | undefined {
+  const start = source.indexOf(name)
   if (start === -1) return undefined
-  const script = source.slice(start + PLAYER_DATA.length, source.indexOf('</script>', start))
+  const script = source.slice(start + name.length, source.indexOf('</script>', start))
   // Sometimes more statements follow the object.
   for (const end of [script.lastIndexOf('}'), script.indexOf('};')]) {
     try {
-      return JSON.parse(script.slice(0, end + 1)) as PlayerData
+      return JSON.parse(script.slice(0, end + 1)) as T
     } catch {
       // Try the next end.
     }
@@ -123,8 +179,10 @@ export function descriptionHtml(text: string, id: string): string {
     if (kind === 'code' || continued) {
       add('code', line.trimEnd())
       if (!continued) close()
-    } else if (!line.trim()) close()
-    else if (BULLET.test(line)) add('list', line.replace(BULLET, ''))
+    } else if (!line.trim()) {
+      // Translated descriptions have blank lines between the points of a list.
+      if (kind !== 'list') close()
+    } else if (BULLET.test(line)) add('list', line.replace(BULLET, ''))
     else add('text', line.trim())
   }
   close()
