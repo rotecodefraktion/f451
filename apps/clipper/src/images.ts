@@ -2,7 +2,8 @@ import { isWebAddress, resolveImage } from './address.js'
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 export const MAX_IMAGES = 50
-export const MAX_CLIP_BYTES = 25 * 1024 * 1024
+/** f451 takes 25 MB; the rest is for the tags and links that replace the image markers. */
+export const MAX_CLIP_BYTES = 24 * 1024 * 1024
 
 /** Images loaded at the same time. */
 const PARALLEL = 6

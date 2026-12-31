@@ -203,19 +203,18 @@ export function registerMentionRoutes(app: FastifyInstance, deps: GraphDeps): vo
 /**
  * Discards the draft this request created after a later step failed. Someone
  * may have opened the editor on the new branch in the meantime: a branch with
- * more commits than our own one is kept. `DraftConflictError` means our commit
- * was not written. Never throws — the caller reports the original error.
+ * more commits than `ownCommits` is kept. Never throws — the caller reports the
+ * original error.
  */
 async function discardOwnDraft(
   db: Db,
   provider: GitProvider,
   repo: RepoRef,
   pageId: string,
-  cause: unknown,
+  ownCommits: 0 | 1,
   log: FastifyBaseLogger,
 ): Promise<void> {
   try {
-    const ownCommits = cause instanceof DraftConflictError ? 0 : 1
     if ((await provider.countCommitsAhead(repo, 'main', draftBranchName(pageId))) > ownCommits) return
     await discardDraft({ db }, provider, repo, pageId)
   } catch (err) {
@@ -255,6 +254,8 @@ export function registerMentionLinkRoute(app: FastifyInstance, deps: MentionLink
           })
 
         let created = false
+        // Only what is certain: after a failed write, a commit on the branch may be someone else's.
+        let ownCommits: 0 | 1 = 0
         try {
           // Without a `main` row the source page only exists as a draft.
           if (row.ref !== 'main' || (await branchExists(provider, repo, branch))) return draftPending()
@@ -293,6 +294,7 @@ export function registerMentionLinkRoute(app: FastifyInstance, deps: MentionLink
             file.sha,
             `docs: link "${target.title}" in "${row.title}"`,
           )
+          ownCommits = 1
           const { pr } = await findOrCreateOpenPr(
             provider,
             repo,
@@ -302,7 +304,7 @@ export function registerMentionLinkRoute(app: FastifyInstance, deps: MentionLink
           )
           return { review: { number: pr.number, url: pr.url } }
         } catch (err) {
-          if (created) await discardOwnDraft(deps.db, provider, repo, row.id, err, req.log)
+          if (created) await discardOwnDraft(deps.db, provider, repo, row.id, ownCommits, req.log)
           if (err instanceof DraftConflictError) {
             return reply.code(409).send({
               status: 'conflict',

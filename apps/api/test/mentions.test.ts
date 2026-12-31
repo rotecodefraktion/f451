@@ -277,4 +277,40 @@ describe.sequential('Mentions API', () => {
     await expectNoDraft('by-alias')
     await a.close()
   })
+
+  it('a failed write → 502, and what someone else saved on the branch meanwhile is kept', async () => {
+    const branch = draftBranchName('by-alias')
+    const failing = new ForgejoProvider({ baseUrl: forgejo.baseUrl, token: forgejo.token })
+    failing.writeFile = async () => {
+      await provider.commitFiles(repo, [{ op: 'write', path: 'by-alias/other.md', content: Buffer.from('Saved by someone else') }], {
+        branch,
+        message: 'docs: other',
+      })
+      throw new ProviderError('no write today', 500, '')
+    }
+    const a = Fastify()
+    a.decorateRequest('user', null)
+    a.decorateRequest('apiTokenMaxClassification', null)
+    a.addHook('onRequest', async (req) => {
+      req.user = { id: 'mn-writer', email: 'mn-writer@example.org', displayName: 'mn-writer' }
+      req.apiTokenMaxClassification = null as Classification | null
+    })
+    registerMentionLinkRoute(a, {
+      db,
+      spaces: [space],
+      access: { canRead: async () => true },
+      canWrite: async () => true,
+      getUserProvider: async () => failing,
+      providerRegistry: () => provider,
+    })
+
+    const res = await a.inject({
+      method: 'POST',
+      url: '/api/pages/target/mentions/link',
+      payload: { source: 'by-alias' },
+    })
+    expect(res.statusCode).toBe(502)
+    expect((await provider.readFile(repo, 'by-alias/other.md', branch)).content).toBe('Saved by someone else')
+    await a.close()
+  })
 })
