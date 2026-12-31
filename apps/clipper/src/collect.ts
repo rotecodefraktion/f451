@@ -4,6 +4,8 @@ import { Readability } from '@mozilla/readability'
 import { resolveLink } from './address.js'
 import { imageMarker, type PageContent, type PageImage } from './clip.js'
 import { IMAGE_ADDRESS_ATTRIBUTES, pickImageAddress } from './images.js'
+import { keepLineBreaks, textsIn } from './line-breaks.js'
+import { playerHtml, readVideo, videoHtml, watchAddress, youtubeVideoId, type Video } from './youtube.js'
 
 export type CollectResult =
   | ({ status: 'ok'; address: string; origin: string } & PageContent)
@@ -11,20 +13,35 @@ export type CollectResult =
 
 declare global {
   // `var`: only that declares a property of globalThis.
-  var f451Collect: (marker: string) => CollectResult
+  var f451Collect: (marker: string) => Promise<CollectResult>
 }
 
 /** Elements without use in a wiki page. */
 const DROPPED = 'script, style, noscript, template, link, meta, iframe, object, embed, canvas'
 
+const VIDEO_TIMEOUT_MS = 15_000
+
 /** Elements whose children lose their meaning without them. */
 const STRUCTURE = new Set(['ul', 'ol', 'dl', 'table', 'thead', 'tbody', 'tfoot', 'tr'])
 
-globalThis.f451Collect = (marker) => {
+globalThis.f451Collect = async (marker) => {
   if (isPdfViewer()) return { status: 'unreadable' }
 
   const base = document.baseURI
-  const chosen = fromSelection() ?? fromArticle(base)
+  const selected = fromSelection()
+  const videoId = selected ? undefined : youtubeVideoId(location.href)
+  const video = videoId && (await loadVideo(videoId))
+  if (video) {
+    return {
+      status: 'ok',
+      title: video.title,
+      address: location.href,
+      origin: location.origin,
+      html: videoHtml(video, navigator.language),
+      images: [],
+    }
+  }
+  const chosen = selected ?? fromArticle(base)
   const { root, title } = chosen ?? fromPage()
   // After Readability, too: it brings in images from <noscript>.
   resolveAddresses(root, base)
@@ -32,14 +49,14 @@ globalThis.f451Collect = (marker) => {
   if (chosen) keepSections(root)
   const hasText = hasContent(root.textContent)
   const images = takeImages(root, marker)
-  if (!hasText && images.length === 0) return { status: 'empty' }
+  if (!hasText && images.length === 0 && !videoId) return { status: 'empty' }
 
   return {
     status: 'ok',
     title: title || document.title,
     address: location.href,
     origin: location.origin,
-    html: root.innerHTML,
+    html: (videoId ? playerHtml(videoId) : '') + root.innerHTML,
     images,
   }
 }
@@ -54,6 +71,21 @@ function isPdfViewer(): boolean {
     document.contentType === 'application/pdf' ||
     document.querySelector('body > embed[type="application/pdf"]') !== null
   )
+}
+
+/** YouTube changes from video to video without loading a page, so the source of
+ *  the open one may describe another video. Hence it is requested anew. */
+async function loadVideo(id: string): Promise<Video | undefined> {
+  try {
+    const { pathname, search } = new URL(watchAddress(id))
+    const response = await fetch(new URL(pathname + search, location.origin), {
+      signal: AbortSignal.timeout(VIDEO_TIMEOUT_MS),
+    })
+    return response.ok ? readVideo(await response.text(), id) : undefined
+  } catch (error) {
+    console.warn('f451 clipper: YouTube did not return the video, taking the page', error)
+    return undefined
+  }
 }
 
 function fromSelection(): Found | undefined {
@@ -73,6 +105,10 @@ function copyRange(range: Range): Node {
   const container = range.commonAncestorContainer
   let element = container instanceof Element ? container : container.parentElement
   let copy: Node = range.cloneContents()
+  keepLineBreaks(
+    textsIn(container).filter((text) => range.intersectsNode(text)),
+    textsIn(copy),
+  )
   const wrap = (outer: Element) => {
     const shell = outer.cloneNode(false)
     shell.appendChild(copy)
@@ -93,8 +129,14 @@ function copyRange(range: Range): Node {
   return copy
 }
 
-function fromArticle(base: string): Found | undefined {
+function copyDocument(): Document {
   const copy = document.cloneNode(true) as Document
+  keepLineBreaks(textsIn(document), textsIn(copy))
+  return copy
+}
+
+function fromArticle(base: string): Found | undefined {
+  const copy = copyDocument()
   // Before Readability: it judges images by their address, and it drops
   // attributes that lazy loading needs.
   resolveAddresses(copy, base)
@@ -113,7 +155,7 @@ function fromArticle(base: string): Found | undefined {
 }
 
 function fromPage(): Found {
-  const copy = document.cloneNode(true) as Document
+  const copy = copyDocument()
   return {
     root: copy.querySelector('main') ?? copy.querySelector('article') ?? copy.body ?? copy.documentElement,
   }

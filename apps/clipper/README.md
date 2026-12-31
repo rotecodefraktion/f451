@@ -34,6 +34,8 @@ want, allow images from other websites.
 
 - Click the icon: clips the selection, or the article if nothing is selected.
 - Context menu on a selection: "Clip selection to f451".
+- On a YouTube video the icon clips the player, channel, date, length and description, with links to
+  the chapters. Comments and suggestions stay out. The transcript is not included.
 
 Limits: 10 MB per image, 50 images, 24 MB per clip. Images that are left out become links, and
 f451 names them. f451 takes PNG, JPEG, GIF, WebP and SVG.
@@ -57,11 +59,13 @@ Browser pages, extension stores, PDF files and local files cannot be clipped; a 
   reach the f451 server when you create the draft.
 - The images are requested again from the hosts the page takes them from: from the page's own
   host with your session there, from other hosts without cookies.
+- On a YouTube video the extension requests the video's page once more from YouTube, with your session
+  there, and reads the description from it.
 - No statistics, no other servers. The address of your f451 stays in the browser's local storage.
 
 ## Code
 
 The logic is in modules without browser calls, with tests next to them: `address.ts`, `images.ts`,
-`clip.ts`. `collect.ts` runs in the clipped tab, `hand-over.ts` in the f451 tab, `background.ts`
-connects them. `hand-over.ts` and `fetch-image.ts` are injected as source text and must not use
-anything outside their function.
+`clip.ts`, `youtube.ts`. `collect.ts` and `line-breaks.ts` run in the clipped tab, `hand-over.ts` in
+the f451 tab, `background.ts` connects them. `hand-over.ts` and `fetch-image.ts` are injected as
+source text and must not use anything outside their function.
