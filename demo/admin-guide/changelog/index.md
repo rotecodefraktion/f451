@@ -16,7 +16,11 @@ what to do after an upgrade; how to upgrade is described in
 > This page is generated from [CHANGELOG.md](https://github.com/rotecodefraktion/f451/blob/main/CHANGELOG.md)
 > in the f451 repository. Changes belong there.
 
-## Unreleased
+## 1.6.0 — 2026-12-31
+
+Unlinked mentions, a document outline across subpages, a web clipper for the
+browser and a plugin that syncs with Obsidian. No database migration. No breaking
+changes to the HTTP API, the MCP tools, the page format or the configuration.
 
 **Operators, after upgrading:** run `POST /admin/reindex` once ([#118](https://github.com/rotecodefraktion/f451/issues/118), search for
 `&` and `<`).

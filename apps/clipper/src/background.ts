@@ -70,7 +70,7 @@ async function clipTab(tab: chrome.tabs.Tab, tabId: number, frameId: number): Pr
     {
       pageOrigin: page.origin,
       allSites: await mayLoadAllImages(),
-      usedBytes: page.html.length,
+      usedBytes: new Blob([page.html]).size,
       load: (address, route) => (route === 'tab' ? fetchInTab(target, address) : fetchHere(address)),
       // Any call of an extension API also keeps the service worker from being
       // stopped for idleness, which waiting for `fetch` alone does not.

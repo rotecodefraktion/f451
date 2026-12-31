@@ -35,7 +35,7 @@ want, allow images from other websites.
 - Click the icon: clips the selection, or the article if nothing is selected.
 - Context menu on a selection: "Clip selection to f451".
 
-Limits: 10 MB per image, 50 images, 25 MB per clip. Images that are left out become links, and
+Limits: 10 MB per image, 50 images, 24 MB per clip. Images that are left out become links, and
 f451 names them. f451 takes PNG, JPEG, GIF, WebP and SVG.
 
 Browser pages, extension stores, PDF files and local files cannot be clipped; a notice says so.
