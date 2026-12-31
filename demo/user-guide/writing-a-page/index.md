@@ -97,6 +97,26 @@ draft or is locked by someone else — the dialog names them. If pages were
 added to the folder after you asked, the release is refused; discard the
 review and request deletion again.
 
+## Clip a web page
+
+The browser extension **f451 Web Clipper** (Chrome, Edge, Firefox) hands a web
+page to f451. The ZIP for your browser is attached to every
+[f451 release](https://github.com/rotecodefraktion/f451/releases) from 1.6.0 on;
+[its README](https://github.com/rotecodefraktion/f451/blob/main/apps/clipper/README.md)
+says how to load it. The first click on its icon asks for the address of your
+f451.
+
+1. Open the web page. To take only a part of it, select that part.
+2. Click the extension's icon. f451 opens in a new tab and shows the title, the
+   beginning of the text and the number of images.
+3. Choose the **Space** and the **Parent page**, change the title if you like and
+   click **Create draft**.
+
+The new page starts with a line that names its source and the date. It is a
+draft with an open review, like every new page. Images from other websites need
+an extra permission, which you give in the extension's settings; without it they
+become links.
+
 ## Edit conflicts
 
 f451 never overwrites a change silently. Two situations can come up:
