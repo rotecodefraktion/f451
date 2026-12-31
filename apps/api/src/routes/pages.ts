@@ -57,6 +57,23 @@ export interface TreeNode {
 
 type PageRow = typeof pages.$inferSelect
 
+/**
+ * Sibling order of the page tree, shared with the document outline
+ * (`routes/outline.ts`): first by `orderKey` (computed by the indexer from the
+ * `.order` file of the parent directory, see `indexer/order-file.ts`), nulls
+ * last — pages without an `.order` entry follow all explicitly ordered
+ * siblings. Two pages without an entry are ordered by title.
+ */
+export function compareSiblings(
+  a: Pick<PageRow, 'orderKey' | 'title'>,
+  b: Pick<PageRow, 'orderKey' | 'title'>,
+): number {
+  if (a.orderKey !== null && b.orderKey !== null) return a.orderKey - b.orderKey
+  if (a.orderKey !== null) return -1
+  if (b.orderKey !== null) return 1
+  return a.title.localeCompare(b.title)
+}
+
 /** `workflow`-Feld von `GET /api/pages/:id` (Plan Task 2 Interface). */
 export interface PageWorkflowField {
   state: 'working' | 'review'
@@ -633,22 +650,7 @@ export function registerPagesRoutes(app: FastifyInstance, deps: PagesDeps): void
           childrenOf.set(e.to, arr)
         }
 
-        // Geschwister-Sortierung (Phase 3.3, „Baum-Umsortierung über `.order`-
-        // Dateien"): primär nach `orderKey` (vom Indexer aus der `.order`-Datei
-        // des Elternverzeichnisses berechnet, s. `indexer/order-file.ts`),
-        // NULLS LAST — Kinder ohne `.order`-Eintrag (kein `.order` vorhanden
-        // ODER dort nicht gelistet) landen dadurch NACH allen explizit
-        // geordneten Geschwistern. Bei Gleichstand (beide `orderKey === null`,
-        // ODER — kann laut `computeOrderKeys` nicht vorkommen — derselbe Wert)
-        // entscheidet der Titel (`localeCompare`, unverändertes Bestandsverhalten).
-        const bySibling = (a: string, b: string): number => {
-          const orderA = byId.get(a)?.orderKey ?? null
-          const orderB = byId.get(b)?.orderKey ?? null
-          if (orderA !== null && orderB !== null) return orderA - orderB
-          if (orderA !== null) return -1
-          if (orderB !== null) return 1
-          return (byId.get(a)?.title ?? '').localeCompare(byId.get(b)?.title ?? '')
-        }
+        const bySibling = (a: string, b: string): number => compareSiblings(byId.get(a)!, byId.get(b)!)
 
         const build = (id: string): TreeNode => {
           const row = byId.get(id)!

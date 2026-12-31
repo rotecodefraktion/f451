@@ -14,6 +14,7 @@ export * from './preview.js'
 export * from './schema.js'
 export * from './classification.js'
 export * from './frontmatter-metadata.js'
+export * from './mentions.js'
 export {
   CHANGELOG_LIMIT,
   compareVersions,

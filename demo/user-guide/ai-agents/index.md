@@ -42,7 +42,7 @@ for the classes.
 | Purpose | What it covers |
 |---|---|
 | Orient and read | list spaces, browse the page tree, search, read pages, inspect the raw source, read the graph, list broken links |
-| Write, through review | create or edit a page, update a draft, discard it, request a review, request changes |
+| Write, through review | create or edit a page, update a draft, discard it, request a review, request changes, request the deletion of a page |
 | Attachments | generate a diagram from a description (draw.io), attach a file |
 
 An agent can also read a frozen release: `read_page` with a `version`
@@ -56,6 +56,12 @@ not publish directly — nothing does. Whether an agent is also allowed to
 approve and merge its own review is a decision you make for that agent
 (most setups leave that step to a human); ask whoever configured the
 agent if you are unsure what it is permitted to do on your spaces.
+
+## Deleting a page
+
+An agent can request that a page is deleted, together with its subpages, media
+and frozen releases. This opens a review; nothing is deleted until a person
+releases it.
 
 ## Diagrams
 

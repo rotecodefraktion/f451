@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { parseFrontmatterBlock } from '../src/frontmatter.js'
+import { setFrontmatterMetadata } from '../src/frontmatter-metadata.js'
+import { parsePage } from '../src/parse.js'
+import { parseMetadataSchema } from '../src/schema.js'
 
 describe('Frontmatter-Validierung', () => {
   it('parst vollständiges, gültiges Frontmatter', () => {
@@ -42,9 +45,54 @@ describe('Frontmatter-Validierung', () => {
     expect(frontmatter.relations).toEqual({ depends_on: ['a'] })
   })
 
-  it('ignoriert unbekannte Top-Level-Felder ohne Fehler (Interop)', () => {
-    const { errors } = parseFrontmatterBlock('title: X\naliases: [alt-name]')
+  it('ignores unknown top-level fields without an error (interop)', () => {
+    const { errors } = parseFrontmatterBlock('title: X\ncssclasses: [wide]')
     expect(errors).toEqual([])
+  })
+
+  describe('aliases', () => {
+    it('reads a list, trimmed and without empty entries, and not as metadata', () => {
+      const { frontmatter, errors } = parseFrontmatterBlock('aliases: [" Überwachung ", "", Monitoring]')
+      expect(errors).toEqual([])
+      expect(frontmatter.aliases).toEqual(['Überwachung', 'Monitoring'])
+      expect(frontmatter.metadata).toBeUndefined()
+    })
+
+    it('reads a single string as one alias', () => {
+      expect(parseFrontmatterBlock('aliases: Foo, Bar').frontmatter.aliases).toEqual(['Foo, Bar'])
+    })
+
+    it('stays undefined without an error when empty', () => {
+      for (const yaml of ['aliases:', 'aliases: []', 'aliases: ""', 'title: X']) {
+        const { frontmatter, errors } = parseFrontmatterBlock(yaml)
+        expect(errors).toEqual([])
+        expect(frontmatter.aliases).toBeUndefined()
+      }
+    })
+
+    it('reports wrong types and keeps the valid entries', () => {
+      const message = 'aliases: must be a string or a list of strings'
+      const mixed = parseFrontmatterBlock('aliases: [Foo, 42]')
+      expect(mixed.errors).toEqual([message])
+      expect(mixed.frontmatter.aliases).toEqual(['Foo'])
+      const object = parseFrontmatterBlock('aliases:\n  a: b')
+      expect(object.errors).toEqual([message])
+      expect(object.frontmatter.aliases).toBeUndefined()
+    })
+
+    it('survives editing the metadata, also in a space whose schema declares the key', () => {
+      const { schema, errors } = parseMetadataSchema(
+        'fields:\n  - { key: aliases, label: Aliases, type: multi }\n  - { key: owner, label: Owner, type: text }',
+      )
+      // Reserved: the form never gets the field, so it cannot write an empty value back.
+      expect(schema.fields.map((f) => f.key)).toEqual(['owner'])
+      expect(errors).toHaveLength(1)
+
+      const raw = setFrontmatterMetadata('---\ntitle: X\naliases: [Foo, Bar]\n---\n', { owner: 'Team' })
+      const { frontmatter } = parsePage(raw)
+      expect(frontmatter.aliases).toEqual(['Foo', 'Bar'])
+      expect(frontmatter.metadata).toEqual({ owner: 'Team' })
+    })
   })
 
   it('meldet YAML-Syntaxfehler als einzelnen Fehler mit leerem Frontmatter', () => {

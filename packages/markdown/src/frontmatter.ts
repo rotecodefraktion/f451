@@ -15,7 +15,7 @@ import type { ChangelogEntry, PageFrontmatter, ParseOptions } from './types.js'
  *  Listen nicht auseinanderlaufen können — s. `schema.ts#RESERVED_METADATA_KEY_ERROR`. */
 export const KNOWN_FRONTMATTER_KEYS = new Set([
   'id', 'title', 'description', 'tags', 'lang', 'relations', 'archived',
-  'version', 'changelog', 'classification',
+  'version', 'changelog', 'classification', 'aliases',
 ])
 
 /** Parst und validiert einen YAML-Frontmatter-Block. Wirft nie — Fehler werden
@@ -96,6 +96,17 @@ export function parseFrontmatterBlock(
     } else {
       errors.push('archived: muss ein Boolean sein')
     }
+  }
+
+  // An empty `aliases:` (null) is what Obsidian leaves behind: no aliases, no error.
+  if (data.aliases !== undefined && data.aliases !== null) {
+    const values: unknown[] = Array.isArray(data.aliases) ? data.aliases : [data.aliases]
+    const strings = values.filter((a): a is string => typeof a === 'string')
+    if (strings.length !== values.length) {
+      errors.push('aliases: must be a string or a list of strings')
+    }
+    const aliases = strings.map((a) => a.trim()).filter((a) => a.length > 0)
+    if (aliases.length > 0) frontmatter.aliases = aliases
   }
 
   if (data.classification !== undefined) {

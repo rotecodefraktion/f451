@@ -65,7 +65,7 @@ existing set is a useful map of scope:
   `read_page`, `get_page_source`, `get_graph`, `list_broken_links`.
 - **Write** (`tools/write.ts`): `create_page`, `edit_page`,
   `update_page_draft`, `discard_page_draft`, `request_review`,
-  `release_page`, `request_changes` — the review workflow from [[api]],
+  `release_page`, `request_changes`, `request_deletion` — the review workflow from [[api]],
   exposed one step at a time.
 - **Attachments** (`tools/attachments.ts`): `save_diagram`, `attach_file`.
 

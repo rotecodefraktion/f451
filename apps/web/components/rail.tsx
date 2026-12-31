@@ -8,11 +8,14 @@ import type { GraphResponse } from '../lib/graph/types'
 import { getT } from '../lib/i18n/server.js'
 import { buildMetadataView } from '../lib/metadata-view'
 import { relationLabel } from '../lib/page-view'
+import type { Outline } from '../lib/outline'
 import { wikiTagsHref } from '../lib/urls'
 import { Backlinks } from './backlinks'
+import { DocumentOutline } from './document-outline'
 import { LinkedPages } from './linked-pages'
 import { MiniGraph } from './mini-graph'
 import type { PageHeading } from './page-view'
+import { UnlinkedMentions } from './unlinked-mentions'
 
 export interface RailProps {
   /** Überschriften der Seite (für das Inhaltsverzeichnis). */
@@ -53,6 +56,10 @@ export interface RailProps {
    *  out. Also covers the phone, whose linked-pages list shows outgoing links
    *  only. */
   backlinks: Backlink[] | null
+  /** The document around this page (`GET /api/pages/:id/outline`, f451#174).
+   *  `null` when the request failed or the view has none — fail-soft like
+   *  `backlinks`. */
+  outline: Outline | null
 }
 
 /**
@@ -76,6 +83,7 @@ export async function Rail({
   metadataSchema,
   metadata,
   backlinks,
+  outline,
 }: RailProps) {
   const { t, locale } = await getT()
   const tocEntries = headings.filter((h) => h.depth >= 2)
@@ -96,8 +104,8 @@ export async function Rail({
     // ein- und ausklappt.
     <aside className="rail" id="pane-rail" aria-label={t('read.rail.ariaLabel')}>
       {tocEntries.length > 0 ? (
-        // `rp-toc`: die Telefon-Leiste zeigt diesen Abschnitt als „Gliederung",
-        // alle übrigen als „Info" (`app/phone-bar.tsx`).
+        // `rp-toc`: the phone bar shows this section and the document outline
+        // below as "Outline", all others as "Info" (`app/phone-bar.tsx`).
         <section className="rp rp-toc">
           <h4>{t('read.rail.toc')}</h4>
           <ul className="toc">
@@ -118,6 +126,8 @@ export async function Rail({
           </ul>
         </section>
       ) : null}
+
+      {outline ? <DocumentOutline outline={outline} space={space} pageId={pageId} /> : null}
 
       {tags.length > 0 ? (
         <section className="rp">
@@ -185,6 +195,7 @@ export async function Rail({
       ) : null}
 
       {backlinks ? <Backlinks backlinks={backlinks} space={space} /> : null}
+      <UnlinkedMentions key={pageId} pageId={pageId} space={space} />
     </aside>
   )
 }

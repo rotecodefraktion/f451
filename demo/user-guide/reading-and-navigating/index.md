@@ -68,11 +68,33 @@ The right panel (press **]** to toggle it) carries everything about the
 *current* page:
 
 - **Table of contents** — jump between headings
+- **Document** — for a page with subpages, or one that is a subpage: the parent
+  page, its subpages and their main headings, with the current page marked. In
+  a long outline only the headings of the current page are open
 - **Tags**
 - **Metadata** — the space's custom fields, if it has a metadata schema (see [[templates-and-metadata]])
 - **Status** — Draft, In review, Released, or Archived
 - **Space** and **Updated**
 - **Related pages** — pages connected to this one by hierarchy, links, or relations, as a small graph (see [[search-and-graph]])
+- **Backlinks** — pages that link to this one, with the text around the link
+- **Unlinked mentions** — pages that name this one without linking to it
+
+### Unlinked mentions
+
+**Show unlinked mentions** searches the space for pages that contain the title
+of the current page as text, but no link to it. **Link** turns the first
+mention on that page into a link. This creates a draft and opens a review for
+it; the page changes when the review is released. A page that already has an
+open draft cannot be linked this way.
+
+If a page is known by other names, list them in its frontmatter, and they are
+found as well:
+
+```yaml
+aliases: [K8s, Kube]
+```
+
+Titles and aliases need at least three characters.
 
 ## Page status
 

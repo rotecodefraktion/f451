@@ -218,6 +218,7 @@ deleted when the job ends, fails or is cancelled.
 | Folder note | Content of the folder's page |
 | Frontmatter `title` | Page title (else the file name without `.md`) |
 | `tags` and inline `#tags` | Page tags |
+| `aliases` or `alias` (a string or a list) | Page aliases |
 | Other frontmatter fields | Dropped, counted in the report |
 | Image or file referenced by a page | Media of that page (`_media/`); a file used by several pages is copied to each |
 | Link to a `.md` file | Link to the imported page |
@@ -308,8 +309,8 @@ tracked in [#165](https://github.com/rotecodefraktion/f451/issues/165).
   size or beyond the unpacked-size limit.
 - Referenced files missing from the archive are skipped and reported; the
   reference stays as text.
-- Dataview results, math rendering, aliases and canvas conversion are not
-  supported.
+- Dataview results, math rendering and canvas conversion are not supported.
+  Aliases are imported, but a link to an alias does not resolve.
 
 ### Report additions
 
@@ -555,7 +556,8 @@ is finished.
 ## Second import
 
 With `--update`, pages whose `source:` matches are updated through a new
-review. The update replaces the body and the tags; everything else f451 keeps
+review. The update replaces the title, the body, the tags and, for Markdown and
+Obsidian, the aliases; everything else f451 keeps
 in the front matter (id, classification, metadata, version) stays. Pages
 without `--update` are skipped. A page whose draft is already
 open is skipped and reported, never overwritten. Nothing is ever deleted: pages
