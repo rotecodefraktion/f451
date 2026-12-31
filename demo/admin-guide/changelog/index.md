@@ -38,8 +38,9 @@ changes to the HTTP API, the MCP tools, the page format or the configuration.
 - Web clipper ([#107](https://github.com/rotecodefraktion/f451/issues/107)): a browser extension for Chrome, Edge and Firefox hands a web
   page, or the selected part of it, to the new page `/clip`. There you choose
   space and parent page and create a draft, with source and date in its first
-  line. The extension needs no token. Its ZIP files are attached to the release;
-  [apps/clipper](https://github.com/rotecodefraktion/f451/blob/main/apps/clipper/README.md) describes how to load it.
+  line. A YouTube video becomes a page with the player, channel, date and the
+  formatted description. The extension needs no token. Its ZIP files are attached
+  to the release; [apps/clipper](https://github.com/rotecodefraktion/f451/blob/main/apps/clipper/README.md) describes how to load it.
 - Page list with change marks for clients that keep a copy of a space, such as the
   new [Obsidian plugin](https://github.com/rotecodefraktion/f451-obsidian) ([#96](https://github.com/rotecodefraktion/f451/issues/96)):
   `GET /api/spaces/:space/pages`.
