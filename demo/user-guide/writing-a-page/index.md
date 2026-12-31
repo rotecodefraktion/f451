@@ -117,6 +117,17 @@ draft with an open review, like every new page. Images from other websites need
 an extra permission, which you give in the extension's settings; without it they
 become links.
 
+## Work in Obsidian
+
+The Obsidian plugin **f451 Sync** keeps the pages of the spaces you choose as
+notes in your vault. What you change there arrives in f451 as a draft with an
+open review; the plugin never publishes anything itself. If a page was changed on
+both sides, it asks which version to keep.
+
+[Its README](https://github.com/rotecodefraktion/f451-obsidian#readme) describes
+the installation and the setup. You need a personal access token with **Read and
+write** from **Settings → Personal access tokens**.
+
 ## Edit conflicts
 
 f451 never overwrites a change silently. Two situations can come up:

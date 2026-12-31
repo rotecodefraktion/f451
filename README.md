@@ -72,6 +72,7 @@ the same content as [`demo/`](demo/) in this repository.
 - Templates and a metadata schema per space
 - Diagrams with draw.io and Excalidraw, editable right inside the page
 - Web clipper: a browser extension that hands a web page over as a draft — see [`apps/clipper`](apps/clipper/README.md)
+- Obsidian: a plugin that syncs notes with f451 — see [f451-obsidian](https://github.com/rotecodefraktion/f451-obsidian)
 - Import from and export to BookStack (import as drafts with reviews) — see [`docs/import-export.md`](docs/import-export.md)
 
 **Review instead of direct writes**

@@ -8,6 +8,12 @@ with a new major version.
 
 ## [Unreleased]
 
+## [1.6.0] — 2026-12-31
+
+Unlinked mentions, a document outline across subpages, a web clipper for the
+browser and a plugin that syncs with Obsidian. No database migration. No breaking
+changes to the HTTP API, the MCP tools, the page format or the configuration.
+
 **Operators, after upgrading:** run `POST /admin/reindex` once (#118, search for
 `&` and `<`).
 
