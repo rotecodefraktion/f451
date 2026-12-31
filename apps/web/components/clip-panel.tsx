@@ -294,6 +294,19 @@ function ClipItem({ received, target, onSignedOut }: ClipItemProps) {
               </a>
             </div>
           </div>
+        ) : outcome.kind === 'exists' ? (
+          <div className="callout warn import-notice" role="alert">
+            <p>{t('clip.exists')}</p>
+            <div className="btn-row">
+              <button type="button" className="btn primary" onClick={() => setPanel({ kind: 'form' })}>
+                {t('clip.back')}
+              </button>
+              {/* In a new tab: the clip only exists in this one. */}
+              <a className="btn" href={outcome.href} target="_blank" rel="noopener">
+                {t('clip.openExisting')}
+              </a>
+            </div>
+          </div>
         ) : (
           <div className="callout error import-notice" role="alert">
             <p>{t('clip.failed')}</p>
@@ -305,7 +318,7 @@ function ClipItem({ received, target, onSignedOut }: ClipItemProps) {
             </div>
           </div>
         )}
-        <JobReport view={panel.view} />
+        {outcome.kind !== 'exists' && <JobReport view={panel.view} />}
       </section>
     )
   }

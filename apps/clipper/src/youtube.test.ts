@@ -57,6 +57,38 @@ describe('readVideo', () => {
     expect(readVideo(source(DATA, ';var meta = {};'), ID)?.title).toBe('A & B')
   })
 
+  it('prefers the title and description YouTube shows', () => {
+    const link = (shown: string, url: string) => ({ shown, url })
+    const parts = [
+      '🎬 Kapitel\n',
+      link('0:55', `/watch?v=${ID}&t=55s`),
+      ' Start\nQuelle: ',
+      link('https://example.com/lon...', 'https://www.youtube.com/redirect?event=x&q=https%3A%2F%2Fexample.com%2Flong%3Fa%3D1&v=1'),
+      '\nMehr:',
+      link('   • Another video...  ', '/watch?v=xxxxxxxxxxx&pp=abc'),
+      '\n',
+      link('#Tag', '/hashtag/tag'),
+    ]
+    let content = ''
+    const commandRuns = parts.flatMap((part) => {
+      const startIndex = content.length
+      content += typeof part === 'string' ? part : part.shown
+      if (typeof part === 'string') return []
+      const onTap = { innertubeCommand: { commandMetadata: { webCommandMetadata: { url: part.url } } } }
+      return [{ startIndex, length: part.shown.length, onTap }]
+    })
+    const contents = [
+      { videoPrimaryInfoRenderer: { title: { runs: [{ text: 'Der ' }, { text: 'Titel' }] } } },
+      { videoSecondaryInfoRenderer: { attributedDescription: { content, commandRuns } } },
+    ]
+    const page = { contents: { twoColumnWatchNextResults: { results: { results: { contents } } } } }
+    const video = readVideo(`${source(DATA)}<script>var ytInitialData = ${JSON.stringify(page)};</script>`, ID)
+    expect(video?.title).toBe('Der Titel')
+    expect(video?.description).toBe(
+      '🎬 Kapitel\n0:55 Start\nQuelle: https://example.com/long?a=1\nMehr: https://www.youtube.com/watch?v=xxxxxxxxxxx \n#Tag',
+    )
+  })
+
   it('refuses another video and pages without one', () => {
     expect(readVideo(source(DATA), 'xxxxxxxxxxx')).toBeUndefined()
     expect(readVideo('<p>Before you continue</p>', ID)).toBeUndefined()
@@ -87,6 +119,10 @@ describe('descriptionHtml', () => {
 
   it('makes lists from bullets', () => {
     expect(html('POINTS', '• a', '- b', 'End')).toBe('<p>POINTS</p><ul><li>a</li><li>b</li></ul><p>End</p>')
+  })
+
+  it('keeps a list together across blank lines', () => {
+    expect(html('• a', '', '• b', '', 'End')).toBe('<ul><li>a</li><li>b</li></ul><p>End</p>')
   })
 
   it('makes a code block from a continued command', () => {

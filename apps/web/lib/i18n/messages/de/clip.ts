@@ -49,6 +49,9 @@ export const clip = {
   done: 'Der Entwurf ist angelegt und wartet im Review auf Freigabe.',
   openDraft: 'Entwurf im Review öffnen',
   failed: 'Der Entwurf konnte nicht angelegt werden.',
+  exists:
+    'An dieser Stelle gibt es schon eine Seite oder einen Entwurf mit diesem Titel. Ändere im Formular den Titel oder wähle eine andere übergeordnete Seite. Soll die neue Fassung die alte ersetzen, lösche zuerst die alte Seite.',
+  openExisting: 'Vorhandene Seite öffnen',
   back: 'Zurück zum Formular',
   errors: {
     missingTitle: 'Bitte einen Titel angeben.',

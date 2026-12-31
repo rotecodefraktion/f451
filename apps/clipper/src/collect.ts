@@ -34,7 +34,7 @@ globalThis.f451Collect = async (marker) => {
   if (video) {
     return {
       status: 'ok',
-      title: video.title,
+      title: shownTitle(videoId) || video.title,
       address: location.href,
       origin: location.origin,
       html: videoHtml(video, navigator.language),
@@ -86,6 +86,11 @@ async function loadVideo(id: string): Promise<Video | undefined> {
     console.warn('f451 clipper: YouTube did not return the video, taking the page', error)
     return undefined
   }
+}
+
+/** YouTube also tries out several titles; the one the user sees counts. */
+function shownTitle(id: string): string | undefined {
+  return document.querySelector(`ytd-watch-metadata[video-id="${id}"] h1`)?.textContent?.trim()
 }
 
 function fromSelection(): Found | undefined {

@@ -239,6 +239,13 @@ describe('clipOutcome', () => {
     })
   })
 
+  it('links to the page that is in the way', () => {
+    expect(clipOutcome(view([{ status: 'failed', title: 'A', reason: '409: exists', existingId: 'p-b' }]))).toEqual({
+      kind: 'exists',
+      href: '/wiki/demo/p-b/review',
+    })
+  })
+
   it('is failed when the page failed, although the job is done', () => {
     expect(clipOutcome(view([{ status: 'failed', title: 'A', reason: '409: exists' }]))).toEqual({
       kind: 'failed',

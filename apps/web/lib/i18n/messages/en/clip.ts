@@ -47,6 +47,9 @@ export const clip: Messages['clip'] = {
   done: 'The draft has been created and waits in review for release.',
   openDraft: 'Open draft in review',
   failed: 'The draft could not be created.',
+  exists:
+    'There is already a page or draft with this title in this place. Change the title in the form or choose another parent page. If the new version is to replace the old one, delete the old page first.',
+  openExisting: 'Open existing page',
   back: 'Back to the form',
   errors: {
     missingTitle: 'Please enter a title.',
