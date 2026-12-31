@@ -151,6 +151,40 @@ export function registerWriteTools(server: McpServer): void {
   )
 
   server.registerTool(
+    'request_deletion',
+    {
+      title: 'Löschung beantragen',
+      description:
+        'Beantragt das Löschen einer Seite über eine Review. Mitgelöscht werden alle Unterseiten, ' +
+        'Medien und Releases der Seite. Bei einer veröffentlichten Seite wird nichts gelöscht, bevor ein ' +
+        'Mensch die Review freigibt — das nicht selbst mit release_page tun. Bei einer nie veröffentlichten ' +
+        'Seite wird stattdessen sofort und unumkehrbar ihr Draft verworfen.',
+      inputSchema: object({ id: z.string().min(1).describe('Seiten-ID.') }),
+    },
+    async ({ id }, extra) =>
+      guard(async () => {
+        const { review } = await apiRequest<{ ok: boolean; review?: { number: number; url: string } }>(
+          tokenFromExtra(extra),
+          `/api/pages/${encodeURIComponent(id)}`,
+          { method: 'DELETE' },
+        )
+        if (!review) {
+          return {
+            status: 'Draft verworfen',
+            id,
+            hinweis: 'Die Seite war nie veröffentlicht; ihr Draft wurde verworfen.',
+          }
+        }
+        return {
+          status: 'Löschung beantragt',
+          id,
+          review,
+          hinweis: 'Es wird nichts gelöscht, bevor ein Mensch die Review freigibt.',
+        }
+      }),
+  )
+
+  server.registerTool(
     'request_review',
     {
       title: 'Review eröffnen',

@@ -679,7 +679,7 @@ requests and thereby bind one user's token to the next.
 |---|---|
 | `search_wiki`, `list_spaces`, `get_tree` | `create_page`, `edit_page` |
 | `read_page` (rendered), `get_page_source` (Markdown) | `update_page_draft`, `discard_page_draft` |
-| `get_graph`, `list_broken_links` | `request_review`, `release_page`, `request_changes` |
+| `get_graph`, `list_broken_links` | `request_review`, `release_page`, `request_changes`, `request_deletion` |
 
 Writing always goes through the review workflow: draft → review PR → release.
 There is no direct write access to the published version.
