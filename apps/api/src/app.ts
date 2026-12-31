@@ -48,6 +48,7 @@ import { registerMentionLinkRoute, registerMentionRoutes } from './routes/mentio
 import { registerMetadataSchemaRoutes } from './routes/metadata-schema.js'
 import { registerMovePageRoute } from './routes/move-page.js'
 import { registerOutlineRoutes } from './routes/outline.js'
+import { registerPageListRoute } from './routes/page-list.js'
 import { registerPagesRoutes } from './routes/pages.js'
 import { registerReorderRoute } from './routes/reorder.js'
 import { registerSearchRoutes } from './routes/search.js'
@@ -864,6 +865,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     registerBacklinkRoutes(app, graphDeps)
     registerMentionRoutes(app, graphDeps)
     registerOutlineRoutes(app, graphDeps)
+    registerPageListRoute(app, graphDeps)
     registerReviewRoutes(app, graphDeps)
     // Bookmarks and recently opened pages (#106): per user, so only with auth.
     if (access) registerMePagesRoutes(app, { db, spaces: opts.spaces, access })
