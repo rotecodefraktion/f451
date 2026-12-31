@@ -112,9 +112,11 @@
   padding: 0;
   font-size: var(--text-sm);
 }
-.doc-outline li[data-sub],
-.doc-outline ul {
+.doc-outline li[data-sub] {
   padding-left: var(--space-3);
+}
+.doc-outline ul {
+  padding-left: calc(var(--space-4) + var(--space-3));
 }
 .doc-outline a {
   display: block;
@@ -125,6 +127,28 @@
 }
 .doc-outline ul a {
   color: var(--color-text-muted);
+}
+/* The marker sits beside the page title; without headings the title gets the
+   same indent. */
+.doc-outline summary {
+  display: grid;
+  grid-template-columns: var(--space-4) minmax(0, 1fr);
+  align-items: center;
+  cursor: pointer;
+}
+.doc-outline summary::before {
+  content: '▸';
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+.doc-outline details[open] > summary::before {
+  content: '▾';
+}
+.doc-outline > li > a {
+  padding-left: var(--space-4);
+}
+.doc-outline summary::-webkit-details-marker {
+  display: none;
 }
 .doc-outline a:hover {
   color: var(--color-text);

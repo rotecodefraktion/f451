@@ -28,7 +28,8 @@ what to do after an upgrade; how to upgrade is described in
   the Markdown and Obsidian import keeps it. New routes
   `GET /api/pages/:id/mentions` and `POST /api/pages/:id/mentions/link`.
 - Document outline ([#174](https://github.com/rotecodefraktion/f451/issues/174)): on a page with subpages, or on a subpage, the info
-  panel shows the parent page, its subpages and their main headings. New route
+  panel shows the parent page, its subpages and their main headings. In a long
+  outline only the headings of the current page are open. New route
   `GET /api/pages/:id/outline`.
 - MCP tool `request_deletion` ([#156](https://github.com/rotecodefraktion/f451/issues/156)): an agent can request the deletion of a page.
   Nothing is deleted until a person releases the review.
