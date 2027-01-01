@@ -48,7 +48,12 @@ interface ApiErrorBody {
   currentContent?: string
   /** Bei 409 auf `POST /api/pages`: die bereits existierende Seite. */
   pageId?: string
+  /** On a 409 from `DELETE /api/pages/:id`: the pages blocking the deletion. */
+  pages?: { id: string; title: string }[]
 }
+
+/** 409 statuses of `DELETE /api/pages/:id` — refusals, not draft conflicts. */
+const DELETION_REFUSALS = new Set(['root_page', 'draft_pending', 'subpage_busy'])
 
 /**
  * Übersetzt HTTP-Status der f451-API in Agenten-taugliche Meldungen
@@ -76,8 +81,13 @@ function describeError(status: number, body: ApiErrorBody, retryAfterSec?: numbe
     case 404:
       return 'Seite oder Space nicht gefunden — oder kein Lesezugriff darauf.'
     case 409:
-      // Zwei verschiedene Konflikte teilen sich den Status: eine bereits
-      // existierende Seite (mit `pageId`) und ein überholter Draft-Stand.
+      // Verschiedene Konflikte teilen sich den Status: eine abgelehnte Löschung,
+      // eine bereits existierende Seite (mit `pageId`) und ein überholter
+      // Draft-Stand.
+      if (body.status && DELETION_REFUSALS.has(body.status)) {
+        const pages = (body.pages ?? []).map((page) => `\n- ${page.title} (ID ${page.id})`).join('')
+        return `Löschen abgelehnt (${body.status}): ${reason}${pages ? `\nBetroffene Seiten:${pages}` : ''}`
+      }
       if (body.pageId) {
         return `An dieser Stelle existiert bereits eine Seite (ID ${body.pageId}). Statt sie neu anzulegen, diese Seite bearbeiten. ${reason}`.trim()
       }

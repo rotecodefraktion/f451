@@ -200,7 +200,7 @@ export async function withJobToken<T>(
   }
 }
 
-interface PageEventIn { status: string; title: string; pageId?: string; reason?: string }
+interface PageEventIn { status: string; title: string; pageId?: string; reason?: string; existingId?: string }
 
 function pageEvent(progress: JobProgress, e: PageEventIn, link: JobEvent['link']): void {
   progress.page({
@@ -209,6 +209,7 @@ function pageEvent(progress: JobProgress, e: PageEventIn, link: JobEvent['link']
     ...(e.pageId !== undefined ? { pageId: e.pageId } : {}),
     ...(e.reason !== undefined ? { reason: e.reason } : {}),
     ...(link !== undefined ? { link } : {}),
+    ...(e.existingId !== undefined ? { existingId: e.existingId } : {}),
   })
 }
 

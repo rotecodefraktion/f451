@@ -13,7 +13,15 @@ import { rm } from 'node:fs/promises'
 export type JobKind = 'import-bookstack' | 'import-file' | 'export-bookstack' | 'export-file'
 export type JobStatus = 'running' | 'done' | 'failed' | 'cancelled'
 /** `link`: where `pageId` can be opened now — the published page or its open review. */
-export interface JobEvent { status: string; title: string; pageId?: string; reason?: string; link?: 'page' | 'review' }
+export interface JobEvent {
+  status: string
+  title: string
+  pageId?: string
+  reason?: string
+  link?: 'page' | 'review'
+  /** Failed pages: the page or draft that already has the same path. */
+  existingId?: string
+}
 export interface JobView {
   id: string; kind: JobKind; space: string; status: JobStatus
   startedAt: string; finishedAt: string | null
@@ -256,6 +264,7 @@ function copyEvent(e: JobEvent): JobEvent {
     ...(e.pageId !== undefined ? { pageId: e.pageId } : {}),
     ...(e.reason !== undefined ? { reason: e.reason } : {}),
     ...(e.link !== undefined ? { link: e.link } : {}),
+    ...(e.existingId !== undefined ? { existingId: e.existingId } : {}),
   }
 }
 

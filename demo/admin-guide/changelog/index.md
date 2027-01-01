@@ -16,6 +16,51 @@ what to do after an upgrade; how to upgrade is described in
 > This page is generated from [CHANGELOG.md](https://github.com/rotecodefraktion/f451/blob/main/CHANGELOG.md)
 > in the f451 repository. Changes belong there.
 
+## 1.6.0 — 2026-12-31
+
+Unlinked mentions, a document outline across subpages, a web clipper for the
+browser and a plugin that syncs with Obsidian. No database migration. No breaking
+changes to the HTTP API, the MCP tools, the page format or the configuration.
+
+**Operators, after upgrading:** run `POST /admin/reindex` once ([#118](https://github.com/rotecodefraktion/f451/issues/118), search for
+`&` and `<`).
+
+**Added**
+- Unlinked mentions ([#99](https://github.com/rotecodefraktion/f451/issues/99)): the info panel finds pages of the space that name the
+  current page without linking to it. "Link" sets the link in a draft and opens a
+  review. A page can carry further names in the new frontmatter list `aliases`;
+  the Markdown and Obsidian import keeps it. New routes
+  `GET /api/pages/:id/mentions` and `POST /api/pages/:id/mentions/link`.
+- Document outline ([#174](https://github.com/rotecodefraktion/f451/issues/174)): on a page with subpages, or on a subpage, the info
+  panel shows the parent page, its subpages and their main headings. In a long
+  outline only the headings of the current page are open. New route
+  `GET /api/pages/:id/outline`.
+- Web clipper ([#107](https://github.com/rotecodefraktion/f451/issues/107)): a browser extension for Chrome, Edge and Firefox hands a web
+  page, or the selected part of it, to the new page `/clip`. There you choose
+  space and parent page and create a draft, with source and date in its first
+  line. A YouTube video becomes a page with the player, channel, date and the
+  formatted description. The extension needs no token. Its ZIP files are attached
+  to the release; [apps/clipper](https://github.com/rotecodefraktion/f451/blob/main/apps/clipper/README.md) describes how to load it.
+- Page list with change marks for clients that keep a copy of a space, such as the
+  new [Obsidian plugin](https://github.com/rotecodefraktion/f451-obsidian) ([#96](https://github.com/rotecodefraktion/f451/issues/96)):
+  `GET /api/spaces/:space/pages`.
+- MCP tool `request_deletion` ([#156](https://github.com/rotecodefraktion/f451/issues/156)): an agent can request the deletion of a page.
+  Nothing is deleted until a person releases the review.
+
+**Changed**
+- `aliases` in the frontmatter is a field of its own. If the metadata schema of a
+  space declares a field with this key, the form no longer shows it; the values
+  in the pages stay.
+
+**Security**
+- Ids from inline HTML (`<a id="…">`) get the prefix `user-content-`, so they can
+  no longer shadow names in the page's scripts ([#118](https://github.com/rotecodefraktion/f451/issues/118)). Links to them on the same
+  page are adjusted.
+
+**Fixed**
+- The search index held `&` and `<` as `&#x26;` and `&#x3C;`, so "AT&T" was not
+  found as written.
+
 ## 1.5.1 — 2026-12-28
 
 A small fix for the edit lock, and the documentation for operators and

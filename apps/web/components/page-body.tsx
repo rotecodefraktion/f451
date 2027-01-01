@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { fallbackAnchorId } from '../lib/hash-target'
 import { useT } from '../lib/i18n/provider.js'
 import { previewPosition } from '../lib/link-preview'
 import { loadMermaid, mermaidTheme, renderAll, type MermaidResult } from '../lib/mermaid'
@@ -75,6 +76,19 @@ export function PageBody({ html }: PageBodyProps) {
     if (bild && !dialog.open) dialog.showModal()
     if (!bild && dialog.open) dialog.close()
   }, [bild])
+
+  // Links from other pages to an anchor from inline HTML (#118): the browser
+  // finds no element for the bare name, so scroll to the prefixed id.
+  useEffect(() => {
+    function scrollToFallback() {
+      const id = fallbackAnchorId(window.location.hash, (candidate) => document.getElementById(candidate) !== null)
+      const target = id === null ? null : document.getElementById(id)
+      if (target && ref.current?.contains(target)) target.scrollIntoView()
+    }
+    scrollToFallback()
+    window.addEventListener('hashchange', scrollToFallback)
+    return () => window.removeEventListener('hashchange', scrollToFallback)
+  }, [])
 
   useEffect(() => {
     const root = ref.current

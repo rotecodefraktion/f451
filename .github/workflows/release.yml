@@ -4,6 +4,7 @@ name: release
 # them to the GitHub Container Registry as ghcr.io/rotecodefraktion/f451-*:
 # <version>, <major>.<minor> and latest. Servers pull them with
 # deploy/wiki/docker-compose.registry.yml (F451_REGISTRY=ghcr.io/rotecodefraktion).
+# The web clipper extension goes to the GitHub release as a ZIP per browser.
 on:
   push:
     tags: ["v*.*.*"]
@@ -13,6 +14,24 @@ permissions:
   packages: write
 
 jobs:
+  clipper:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: CLIPPER_VERSION="${GITHUB_REF_NAME#v}" pnpm --filter @f451/clipper build
+      # `gh release create` makes tag and release together, so the release exists.
+      - run: gh release upload "$GITHUB_REF_NAME" apps/clipper/dist/*.zip --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   images:
     runs-on: ubuntu-latest
     strategy:

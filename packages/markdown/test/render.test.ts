@@ -137,3 +137,64 @@ describe('renderHtml', () => {
     expect(html).not.toContain('<iframe')
   })
 })
+
+describe('renderHtml: ids from inline HTML (#118)', () => {
+  it('prefixes the id of a raw anchor', () => {
+    const html = renderHtml('<a id="x"></a>Text', resolve)
+    expect(html).toContain('<a id="user-content-x"></a>')
+  })
+
+  it('keeps the heading slug when a raw id equals it; the link means the heading', () => {
+    const html = renderHtml('<a id="setup"></a>Text\n\n## Setup\n\n[go](#setup)', resolve)
+    expect(html).toContain('<h2 id="setup">')
+    expect(html).toContain('<a id="user-content-setup"></a>')
+    expect(html).toContain('<a href="#setup">go</a>')
+  })
+
+  it('rewrites same-page links to a raw anchor, from Markdown and from inline HTML', () => {
+    const html = renderHtml('[md](#x) and <a href="#x">raw</a>\n\n<a id="x"></a>Text', resolve)
+    expect(html).toContain('<a href="#user-content-x">md</a>')
+    expect(html).toContain('<a href="#user-content-x">raw</a>')
+  })
+
+  it('compares hrefs percent-decoded and survives a malformed escape', () => {
+    const html = renderHtml('<a id="größe"></a>Text [go](#größe) <a href="#100%">odd</a>', resolve)
+    expect(html).toContain('<a href="#user-content-gr%C3%B6%C3%9Fe">go</a>')
+    expect(html).toContain('<a href="#100%">odd</a>')
+  })
+
+  it('leaves links to headings and to unknown anchors alone', () => {
+    const html = renderHtml('<a id="x"></a>Text\n\n## Setup\n\n[go](#setup) [none](#nowhere)', resolve)
+    expect(html).toContain('<a href="#setup">go</a>')
+    expect(html).toContain('<a href="#nowhere">none</a>')
+  })
+
+  it('does not prefix a raw id twice', () => {
+    const html = renderHtml('<a id="user-content-x"></a>Text [go](#user-content-x)', resolve)
+    expect(html).toContain('<a id="user-content-x"></a>')
+    expect(html).toContain('<a href="#user-content-x">go</a>')
+  })
+
+  it('prefixes aria-describedby, headers and for per id, only where the target was prefixed', () => {
+    const html = renderHtml(
+      '<p id="a">A</p>\n<p id="b">B</p>\n<a href="#a" aria-describedby="a setup b other">C</a>\n<span for="a">D</span>\n'
+        + '<table><tr><th id="col">H</th></tr><tr><td headers="col none">1</td></tr></table>\n\n## Setup\n',
+      resolve,
+    )
+    expect(html).toContain('aria-describedby="user-content-a setup user-content-b other"')
+    expect(html).toContain('for="user-content-a"')
+    expect(html).toContain('headers="user-content-col none"')
+  })
+
+  it('leaves GFM footnotes unchanged; only their own label keeps the bare id', () => {
+    const html = renderHtml('<p id="footnote-label">Raw</p>\n\nNote.[^1]\n\n[^1]: The note.\n', resolve)
+    expect(html).toContain('<p id="user-content-footnote-label">Raw</p>')
+    expect(html.match(/ id="footnote-label"/g)).toHaveLength(1)
+    expect(html).toContain('aria-describedby="footnote-label"')
+    expect(html).toContain('id="user-content-fn-1"')
+    expect(html).toContain('href="#user-content-fn-1"')
+    expect(html).toContain('id="user-content-fnref-1"')
+    expect(html).toContain('href="#user-content-fnref-1"')
+    expect(html).not.toContain('user-content-user-content-')
+  })
+})

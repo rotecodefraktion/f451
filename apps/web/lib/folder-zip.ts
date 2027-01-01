@@ -67,14 +67,19 @@ export async function zipFolder(files: File[]): Promise<PackedFolder> {
   const packed = await new Promise<Uint8Array>((resolve, reject) => {
     zip(data, { level: 6 }, (err, out) => (err ? reject(err) : resolve(out)))
   })
-  // Copy into a plain ArrayBuffer: newer DOM typings reject a view over `ArrayBufferLike` as a BlobPart.
-  const buffer = packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength) as ArrayBuffer
   return {
-    blob: new Blob([buffer], { type: 'application/zip' }),
+    blob: zipBlob(packed),
     name: `${root || 'folder'}.zip`,
     count: entries.length,
     bytes,
   }
+}
+
+/** The bytes of a packed ZIP as an upload. */
+export function zipBlob(packed: Uint8Array): Blob {
+  // Copy into a plain ArrayBuffer: newer DOM typings reject a view over `ArrayBufferLike` as a BlobPart.
+  const buffer = packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength) as ArrayBuffer
+  return new Blob([buffer], { type: 'application/zip' })
 }
 
 /** Short size for the status line: `512 B`, `27 KB`, `3.4 MB`. */

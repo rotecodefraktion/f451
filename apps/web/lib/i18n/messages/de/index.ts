@@ -31,5 +31,6 @@ import { importMessages } from './import.js'
 import { reviews } from './reviews.js'
 import { tags } from './tags.js'
 import { bookmarks } from './bookmarks.js'
+import { clip } from './clip.js'
 
-export const de = { shell, sidebar, editor, read, review, search, actions, errors, graph, schema, templates, settings, shortcuts, import: importMessages, reviews, tags, bookmarks } as const
+export const de = { shell, sidebar, editor, read, review, search, actions, errors, graph, schema, templates, settings, shortcuts, import: importMessages, reviews, tags, bookmarks, clip } as const

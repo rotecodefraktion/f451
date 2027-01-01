@@ -71,6 +71,8 @@ the same content as [`demo/`](demo/) in this repository.
 - No silent overwrites: conflicts are shown, never discarded
 - Templates and a metadata schema per space
 - Diagrams with draw.io and Excalidraw, editable right inside the page
+- Web clipper: a browser extension that hands a web page over as a draft — see [`apps/clipper`](apps/clipper/README.md)
+- Obsidian: a plugin that syncs notes with f451 — see [f451-obsidian](https://github.com/rotecodefraktion/f451-obsidian)
 - Import from and export to BookStack (import as drafts with reviews) — see [`docs/import-export.md`](docs/import-export.md)
 
 **Review instead of direct writes**
@@ -107,6 +109,7 @@ AI agent ──► mcp ──────────────┘
 | `apps/api` | Indexing, read and write endpoints, review workflow, permission checks, webhooks |
 | `apps/web` | User interface; forwards `/api`, `/auth`, `/media` to the API |
 | `apps/mcp` | Access for AI agents, a stateless translator between MCP and the HTTP API |
+| `apps/clipper` | Browser extension that hands a web page to f451 |
 | `packages/markdown` | Markdown processing, shared by reading and writing |
 | `packages/editor` | Editor core (ProseMirror/Tiptap) |
 | `packages/design-tokens` | Token catalog for the look and feel |

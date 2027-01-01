@@ -30,6 +30,7 @@ interface NoteData {
   title: string
   body: string
   tags: string[]
+  aliases?: string[]
 }
 
 const NOT_IN_ARCHIVE = 'not in the archive'
@@ -55,8 +56,17 @@ function tagList(value: unknown): string[] {
   return raw.map((t) => t.trim().replace(/^#/, '')).filter((t) => t !== '')
 }
 
-/** Splits off the YAML frontmatter: `title` and `tags` are used, every other
- *  key is counted in `dropped`. */
+/** A string is one alias (it may contain spaces and commas). */
+function aliasList(value: unknown): string[] {
+  return [value]
+    .flat()
+    .filter((a) => typeof a === 'string' || typeof a === 'number')
+    .map((a) => String(a).trim())
+    .filter((a) => a !== '')
+}
+
+/** Splits off the YAML frontmatter: `title`, `tags` and `aliases` (or Obsidian's
+ *  older `alias`) are used, every other key is counted in `dropped`. */
 function readNote(text: string, fallbackTitle: string, dropped: Record<string, number>): NoteData {
   const m = FRONTMATTER.exec(text)
   if (!m) return { title: fallbackTitle, body: text, tags: [] }
@@ -75,13 +85,15 @@ function readNote(text: string, fallbackTitle: string, dropped: Record<string, n
   }
   let title = fallbackTitle
   let tags: string[] = []
+  const aliases: string[] = []
   for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
     if (key === 'title' && (typeof value === 'string' || typeof value === 'number') && String(value).trim()) {
       title = String(value).trim()
     } else if (key === 'tags') tags = tagList(value)
+    else if (key === 'aliases' || key === 'alias') aliases.push(...aliasList(value))
     else count(dropped, key)
   }
-  return { title, body, tags }
+  return { title, body, tags, aliases: [...new Set(aliases)] }
 }
 
 /** Reads an HTML file into a note: title and content root, converted to
@@ -259,6 +271,8 @@ export async function loadMarkdownTree(src: FileSource, opts: { flavor: Flavor }
         title: n.title,
         markdown: converted.markdown,
         tags: converted.tags,
+        // HTML has no aliases; elsewhere a note without any removes them on update.
+        ...(flavor === 'html' ? {} : { aliases: note?.aliases ?? [] }),
         children: await build(n.children),
         media: converted.media,
         order: i,

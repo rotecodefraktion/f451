@@ -31,6 +31,9 @@ export interface ImportNode {
    *  placeholders until the writer knows the f451 ids. */
   markdown: string
   tags: string[]
+  /** Other names of the page. Undefined when the source has no notion of them:
+   *  an update then keeps the page's aliases; an empty list removes them. */
+  aliases?: string[]
   children: ImportNode[]
   media: ImportMedia[]
   /** Sort key among siblings, ascending. */
@@ -103,6 +106,8 @@ export type ImportEvent =
       status: 'created' | 'updated' | 'skipped' | 'failed' | 'cancelled'
       pageId?: string
       reason?: string
+      /** Failed pages: the page or draft that already has the same path. */
+      existingId?: string
     }
   | { kind: 'media'; sourceId: string; name: string; status: 'uploaded' | 'skipped'; reason?: string }
   /** Marks the start of a stretch without page events: `creating` (pass one),

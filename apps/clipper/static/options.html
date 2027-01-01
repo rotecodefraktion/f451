@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width">
+    <title data-i18n="optionsTitle"></title>
+    <link rel="stylesheet" href="pages.css">
+    <script src="options.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1 data-i18n="optionsTitle"></h1>
+
+      <!-- novalidate: the script checks the address and explains what is wrong. -->
+      <form id="address-form" novalidate>
+        <label for="address" data-i18n="addressLabel"></label>
+        <input id="address" type="url" placeholder="https://wiki.example.com" aria-describedby="address-hint address-status" autocomplete="off">
+        <p id="address-hint" class="hint" data-i18n="addressHint"></p>
+        <button type="submit" data-i18n="addressSave"></button>
+        <p id="address-status" role="status"></p>
+      </form>
+
+      <section>
+        <h2 data-i18n="imagesTitle"></h2>
+        <p class="hint" data-i18n="imagesHint"></p>
+        <button id="images-toggle" type="button"></button>
+        <p id="images-status" role="status"></p>
+      </section>
+    </main>
+  </body>
+</html>

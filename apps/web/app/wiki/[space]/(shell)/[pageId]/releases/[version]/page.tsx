@@ -163,6 +163,7 @@ export default async function ReleasePage({ params }: ReleasePageProps) {
         metadataSchema={metadataSchema}
         metadata={data.metadata}
         backlinks={null}
+        outline={null}
       />
     </>
   )

@@ -14,20 +14,20 @@
  * Fetches go relative over the Next rewrites with the session cookie, as in
  * `lib/editor/client-api.ts`; a 401 sends the user to the login page.
  */
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { SessionExpired, apiCall, serverMessage, type CallResult } from '../lib/api-call'
 import { formatSize, zipFolder } from '../lib/folder-zip'
 import {
   DEFAULT_WORD_FORM,
   EXPORT_FORMATS,
-  eventHref,
   exceedsUploadLimit,
   fileAccept,
   fileImportForm,
   idPatternValid,
   isJobView,
   nextState,
-  progressPercent,
   reportFileName,
+  startErrorKey,
   storageKey,
   type ExportFormat,
   type FileFormat,
@@ -42,58 +42,23 @@ import {
   apiImportCatalogPath,
   apiJobCancelPath,
   apiJobFilePath,
-  apiJobPath,
   apiSpaceExportPath,
   apiSpaceFileExportPath,
   apiSpaceFileImportPath,
   apiSpaceImportPath,
   wikiReviewsHref,
 } from '../lib/urls'
+import { FormSection, OptionSelect } from './form-parts'
+import { JobCounts, JobEvents, JobProgress, JobReport } from './job-view'
 import { PagePicker } from './page-picker'
 import type { TreeNodeData } from './tree'
-
-const POLL_MS = 1000
+import { useJobPoll } from './use-job-poll'
 
 const LEVELS: Array<readonly [string, string]> = [
   ['1', '1'],
   ['2', '2'],
   ['3', '3'],
 ]
-
-/** A labelled select in the style of the form's other selects. */
-function OptionSelect({
-  inputId,
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  inputId: string
-  label: string
-  value: string
-  options: ReadonlyArray<readonly [string, string]>
-  onChange: (value: string) => void
-}) {
-  return (
-    <div className="field">
-      <label className="label" htmlFor={inputId}>
-        {label}
-      </label>
-      <div className="selectwrap">
-        <select id={inputId} className="select" value={value} onChange={(e) => onChange(e.target.value)}>
-          {options.map(([v, text]) => (
-            <option key={v} value={v}>
-              {text}
-            </option>
-          ))}
-        </select>
-        <span className="caret" aria-hidden="true">
-          ▾
-        </span>
-      </div>
-    </div>
-  )
-}
 
 type Tab = 'import' | 'export'
 type Origin = 'bookstack' | 'file'
@@ -110,11 +75,6 @@ interface Notice {
   text: string
 }
 
-interface CallResult {
-  status: number
-  body: Record<string, unknown>
-}
-
 /** What the file import uploads: a chosen file (ZIP or Office) or a folder
  *  packed into a ZIP in the browser (#176). */
 interface ChosenSource {
@@ -124,35 +84,20 @@ interface ChosenSource {
   folder: { root: string; count: number; bytes: number } | null
 }
 
-class SessionExpired extends Error {}
-
 /** Same-origin fetch; 401 redirects to the login page (pattern
  *  `client-api.ts#redirectToLogin`). Network errors throw. */
 async function call(path: string, init: RequestInit = {}): Promise<CallResult> {
-  const res = await fetch(path, { ...init, credentials: 'same-origin' })
-  if (res.status === 401) {
+  const r = await apiCall(path, init)
+  if (r.status === 401) {
     const target = `${window.location.pathname}${window.location.search}`
     window.location.href = `/?next=${encodeURIComponent(target)}`
     throw new SessionExpired()
   }
-  let body: unknown
-  try {
-    body = await res.json()
-  } catch {
-    body = undefined
-  }
-  return { status: res.status, body: body && typeof body === 'object' ? (body as Record<string, unknown>) : {} }
+  return r
 }
 
 function postJson(path: string, payload: unknown): Promise<CallResult> {
   return call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
-}
-
-/** Server message of an error answer (`{status, reason}` or `{error}`). */
-function serverMessage(body: Record<string, unknown>): string | null {
-  if (typeof body.reason === 'string' && body.reason) return body.reason
-  if (typeof body.error === 'string' && body.error) return body.error
-  return null
 }
 
 function readStored(space: string): string | null {
@@ -198,7 +143,7 @@ export interface ImportPanelProps {
 }
 
 export function ImportPanel({ space, instances, maxUploadMb, office, tree }: ImportPanelProps) {
-  const { t, messages } = useT()
+  const { t } = useT()
   const uid = useId()
   const id = (name: string) => `${uid}-${name}`
 
@@ -251,39 +196,10 @@ export function ImportPanel({ space, instances, maxUploadMb, office, tree }: Imp
     if (stored) setPanel({ kind: 'running', jobId: stored, view: null })
   }, [space])
 
-  const runningJobId = panel.kind === 'running' ? panel.jobId : null
-
-  // Poll the running job once per second until it ends or disappears.
-  useEffect(() => {
-    if (!runningJobId) return
-    let stopped = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-
-    const tick = async () => {
-      let poll: PollResult
-      try {
-        const r = await call(apiJobPath(runningJobId))
-        // A 200 with a foreign body (proxy HTML, `{}`) counts as transient: keep polling.
-        if (r.status === 200 && isJobView(r.body)) poll = { status: 200, view: r.body }
-        else if (r.status === 404) poll = { status: 404 }
-        else poll = { status: 'error' }
-      } catch (err) {
-        if (err instanceof SessionExpired) return
-        poll = { status: 'error' }
-      }
-      if (stopped) return
-      if (poll.status === 404) clearStored(space)
-      setPanel((prev) => (prev.kind === 'running' && prev.jobId === runningJobId ? nextState(prev, poll) : prev))
-      const ended = poll.status === 404 || (poll.status === 200 && poll.view.status !== 'running')
-      if (!ended) timer = setTimeout(tick, POLL_MS)
-    }
-
-    void tick()
-    return () => {
-      stopped = true
-      if (timer) clearTimeout(timer)
-    }
-  }, [runningJobId, space])
+  useJobPoll(panel.kind === 'running' ? panel.jobId : null, call, (jobId, poll) => {
+    if (poll.status === 404) clearStored(space)
+    setPanel((prev) => (prev.kind === 'running' && prev.jobId === jobId ? nextState(prev, poll) : prev))
+  })
 
   function attach(jobId: string) {
     writeStored(space, jobId)
@@ -430,17 +346,14 @@ export function ImportPanel({ space, instances, maxUploadMb, office, tree }: Imp
     try {
       const r = await request()
       const jobId = typeof r.body.jobId === 'string' ? r.body.jobId : null
+      const errorKey = startErrorKey(r.status)
       if ((r.status === 202 || r.status === 200) && jobId) {
         attach(jobId)
       } else if (r.status === 409 && jobId) {
         setNotice({ tone: 'info', text: t('import.errors.busy') })
         attach(jobId)
-      } else if (r.status === 429) {
-        setNotice({ tone: 'error', text: t('import.errors.full') })
-      } else if (r.status === 403) {
-        setNotice({ tone: 'error', text: t('import.errors.forbidden') })
-      } else if (r.status === 404) {
-        setNotice({ tone: 'error', text: t('import.errors.notFound') })
+      } else if (errorKey) {
+        setNotice({ tone: 'error', text: t(errorKey) })
       } else if (r.status === 413 && maxUploadMb !== null) {
         setNotice({ tone: 'error', text: t('import.errors.tooLarge', { max: maxUploadMb }) })
       } else if (r.status === 400 && isFileImport) {
@@ -501,13 +414,6 @@ export function ImportPanel({ space, instances, maxUploadMb, office, tree }: Imp
     URL.revokeObjectURL(url)
   }
 
-  const statusLabel = (status: string): string =>
-    (messages.import.status as Record<string, string>)[status] ?? status
-  /** Text for a phase without page events; null for `writing` (page counts tell
-   *  the progress there) and for a phase this UI does not know. */
-  const phaseLabel = (phase: string | null): string | null =>
-    phase === null || phase === 'writing' ? null : ((messages.import.phase as Record<string, string>)[phase] ?? null)
-
   const noticeBlock = notice ? (
     <div className={`callout ${notice.tone} import-notice`} role={notice.tone === 'error' ? 'alert' : 'status'}>
       {notice.text}
@@ -515,21 +421,11 @@ export function ImportPanel({ space, instances, maxUploadMb, office, tree }: Imp
   ) : null
 
   if (panel.kind === 'running') {
-    const view = panel.view
-    const phaseText = view ? phaseLabel(view.phase) : null
     return (
       <section className="import-panel">
         {noticeBlock}
         <h2 className="import-heading">{t('import.running')}</h2>
-        <progress className="import-progress" max={100} value={view ? progressPercent(view) : 0} />
-        <p className="import-progress-text" aria-live="polite">
-          {phaseText !== null
-            ? phaseText
-            : view && view.total > 0
-              ? t('import.progress', { done: view.done, total: view.total })
-              : t('import.progressUnknown')}
-        </p>
-        {view && view.events.length > 0 && <EventList view={view} label={t('import.eventsLabel')} statusLabel={statusLabel} />}
+        <JobProgress view={panel.view} />
         <div className="btn-row">
           <button type="button" className="btn danger" onClick={onCancel} disabled={cancelling}>
             {cancelling ? t('import.cancelling') : t('import.cancel')}
@@ -541,7 +437,6 @@ export function ImportPanel({ space, instances, maxUploadMb, office, tree }: Imp
 
   if (panel.kind === 'finished') {
     const view = panel.view
-    const countEntries = Object.entries(view.counts)
     const finishedKey =
       view.status === 'failed'
         ? 'import.finished.failed'
@@ -553,29 +448,14 @@ export function ImportPanel({ space, instances, maxUploadMb, office, tree }: Imp
       <section className="import-panel">
         {noticeBlock}
         <h2 className="import-heading">{t(finishedKey)}</h2>
-        {countEntries.length > 0 && (
-          <ul className="import-counts" aria-label={t('import.countsLabel')}>
-            {countEntries.map(([key, n]) => (
-              <li key={key}>
-                <b>{n}</b> {statusLabel(key)}
-              </li>
-            ))}
-          </ul>
-        )}
+        <JobCounts view={view} />
         {waiting > 0 && (
           <p className="callout info import-notice">
             {t('import.waitingReviews', { count: waiting })} <a href={wikiReviewsHref(space)}>{t('import.waitingReviewsLink')}</a>
           </p>
         )}
-        {view.events.length > 0 && <EventList view={view} label={t('import.eventsLabel')} statusLabel={statusLabel} />}
-        {view.report !== null && (
-          <>
-            <h3 className="import-subheading">{t('import.reportLabel')}</h3>
-            <pre className="import-report" tabIndex={0}>
-              {view.report}
-            </pre>
-          </>
-        )}
+        <JobEvents view={view} />
+        <JobReport view={view} />
         <div className="btn-row">
           {view.kind === 'export-file' && view.status === 'done' && (
             <a className="btn primary" href={apiJobFilePath(view.id)} download>
@@ -1069,26 +949,6 @@ export function ImportPanel({ space, instances, maxUploadMb, office, tree }: Imp
   )
 }
 
-/** One section of the form card (#175): a small caps heading over its fields. */
-function FormSection({
-  headingId,
-  title,
-  children,
-}: {
-  headingId: string
-  title: string
-  children: ReactNode
-}) {
-  return (
-    <section className="import-section" aria-labelledby={headingId}>
-      <h2 id={headingId} className="import-section-title">
-        {title}
-      </h2>
-      {children}
-    </section>
-  )
-}
-
 interface SourceFieldProps {
   inputId: string
   kind: SourceKind
@@ -1142,30 +1002,5 @@ function SourceField({ inputId, kind, catalog, value, onChange }: SourceFieldPro
         />
       )}
     </div>
-  )
-}
-
-interface EventListProps {
-  view: JobView
-  label: string
-  statusLabel: (status: string) => string
-}
-
-/** Per-page events of a job (the API keeps the last 200). Pages link to
- *  where they can be seen now (see {@link eventHref}). */
-function EventList({ view, label, statusLabel }: EventListProps) {
-  return (
-    <ol className="import-events" aria-label={label}>
-      {view.events.map((e, i) => {
-        const href = eventHref(view.space, e)
-        return (
-        <li key={i}>
-          <span className="chip neutral">{statusLabel(e.status)}</span>{' '}
-          {href ? <a href={href}>{e.title}</a> : <span>{e.title}</span>}
-          {e.reason && <span className="import-event-reason"> — {e.reason}</span>}
-        </li>
-        )
-      })}
-    </ol>
   )
 }

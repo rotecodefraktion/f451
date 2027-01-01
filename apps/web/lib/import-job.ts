@@ -24,6 +24,8 @@ export interface JobEvent {
   reason?: string
   /** Set by the API: the published page or its open review; absent → no link. */
   link?: 'page' | 'review'
+  /** Failed pages: the page or draft that already has the same path. */
+  existingId?: string
 }
 
 export interface JobView {
@@ -81,6 +83,24 @@ export function isJobView(x: unknown): x is JobView {
     typeof v.total === 'number' &&
     typeof v.done === 'number'
   )
+}
+
+/** Reads an answer of `GET /api/jobs/:id`. A 200 with a foreign body (proxy
+ *  HTML, `{}`) counts as transient, like any status besides 200 and 404. */
+export function pollResult(r: { status: number; body: unknown }): PollResult {
+  if (r.status === 200 && isJobView(r.body)) return { status: 200, view: r.body }
+  return r.status === 404 ? { status: 404 } : { status: 'error' }
+}
+
+/** Message key for a refused start that means the same for every kind of job;
+ *  null → the caller has a more specific text or the server's reason. */
+export function startErrorKey(
+  status: number,
+): 'import.errors.full' | 'import.errors.forbidden' | 'import.errors.notFound' | null {
+  if (status === 429) return 'import.errors.full'
+  if (status === 403) return 'import.errors.forbidden'
+  if (status === 404) return 'import.errors.notFound'
+  return null
 }
 
 /** `sessionStorage` key holding the running job id of a space. */

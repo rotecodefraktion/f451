@@ -9,11 +9,13 @@ import { getBookmarks, type PageRef } from '../../../../../lib/bookmarks'
 import type { GraphResponse } from '../../../../../lib/graph/types'
 import { getT } from '../../../../../lib/i18n/server.js'
 import { parseImportOffer } from '../../../../../lib/import-job'
+import type { Outline } from '../../../../../lib/outline'
 import { formatUpdatedAt, pageStatusLabel } from '../../../../../lib/page-view'
 import {
   apiImportInstancesPath,
   apiPageBacklinksPath,
   apiPageGraphPath,
+  apiPageOutlinePath,
   decodeRouteParam,
   wikiPageHref,
 } from '../../../../../lib/urls'
@@ -48,7 +50,8 @@ interface PageProps {
  *
  * The backlinks with excerpts (`GET /api/pages/:id/backlinks`, f451#97) are
  * loaded in parallel and fail-soft the same way: `null` on error, and the
- * rail simply shows no backlinks section.
+ * rail simply shows no backlinks section. The same goes for the document
+ * outline (`GET /api/pages/:id/outline`, f451#174).
  *
  * Redirect auf die kanonische Id (Phase 3.1, „Stabile Seiten-Id + Backfill +
  * Redirect"): `GET /api/pages/:id` antwortet statt der Seite mit `{redirectTo}`
@@ -78,10 +81,11 @@ export default async function WikiPage({ params }: PageProps) {
   let miniGraph: GraphResponse | null
   let metadataSchema: MetadataSchema | null
   let backlinks: Backlink[] | null
+  let outline: Outline | null
   let officeExport: boolean
   let bookmarks: PageRef[] | null
   try {
-    ;[data, miniGraph, metadataSchema, backlinks, officeExport, bookmarks] = await Promise.all([
+    ;[data, miniGraph, metadataSchema, backlinks, outline, officeExport, bookmarks] = await Promise.all([
       apiFetch<PageData | { redirectTo: string }>(`/api/pages/${encodeURIComponent(pageId)}`, {
         cookie: cookieHeader,
       }),
@@ -93,6 +97,7 @@ export default async function WikiPage({ params }: PageProps) {
         (r) => r.backlinks,
         () => null,
       ),
+      apiFetch<Outline>(apiPageOutlinePath(pageId), { cookie: cookieHeader }).catch(() => null),
       // Office export entry (f451#88): fail-soft, off when the offer cannot be read.
       apiFetch<unknown>(apiImportInstancesPath(), { cookie: cookieHeader }).then(
         (r) => parseImportOffer(r).office,
@@ -141,6 +146,7 @@ export default async function WikiPage({ params }: PageProps) {
         metadataSchema={metadataSchema}
         metadata={data.metadata}
         backlinks={backlinks}
+        outline={outline}
       />
     </>
   )

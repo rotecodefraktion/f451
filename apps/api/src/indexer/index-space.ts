@@ -130,12 +130,13 @@ export function htmlToPlainText(html: string): string {
   return html
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
+    // `#x3C` and `#x26` are the forms rehype-stringify writes.
+    .replace(/&(?:lt|#x3C);/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&#39;/g, "'")
     .replace(/&quot;/g, '"')
     // Last, so that `&amp;lt;` stays the text `&lt;` and is not decoded twice.
-    .replace(/&amp;/g, '&')
+    .replace(/&(?:amp|#x26);/g, '&')
     .replace(/\s+/g, ' ')
     .trim()
 }
