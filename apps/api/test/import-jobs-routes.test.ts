@@ -509,6 +509,36 @@ describe.sequential('import/export job routes (#128)', () => {
       }
     }, 120_000)
 
+    it('replacePageId turns the one page into a draft of the existing page, once', async () => {
+      const clip = storedZip({
+        'clip.html': '<html><head><title>Other title</title></head><body><main><p>Replacement text.</p></main></body></html>',
+      })
+      const fields = { ...flags, format: 'html', replacePageId: 'home' }
+      const run = async () => {
+        const res = await upload(app, writerSession, space.id, clip, fields)
+        expect(res.statusCode).toBe(202)
+        return waitForJob(writerSession, (res.json() as { jobId: string }).jobId)
+      }
+
+      const job = await run()
+      expect(job.counts).toMatchObject({ created: 0, updated: 1, failed: 0 })
+      expect(job.events).toEqual([expect.objectContaining({ title: 'Home', pageId: 'home', link: 'review' })])
+      const draft = await app.inject({ method: 'GET', url: '/api/pages/home/draft', cookies: cookiesOf(writerSession) })
+      const { content } = draft.json() as { content: string }
+      expect(content).toContain('title: Home')
+      expect(content).toContain('Replacement text.')
+
+      const again = await run()
+      expect(again.events).toEqual([expect.objectContaining({ status: 'skipped', reason: 'draft already open' })])
+    }, 120_000)
+
+    it('replacePageId with another format or with release → 400', async () => {
+      const zip = storedZip(vault)
+      expect((await upload(app, writerSession, space.id, zip, { ...flags, replacePageId: 'home' })).statusCode).toBe(400)
+      const released = { ...flags, format: 'html', release: 'true', replacePageId: 'home' }
+      expect((await upload(app, writerSession, space.id, zip, released)).statusCode).toBe(400)
+    })
+
     describe('format=office (#88)', () => {
       const office = { ...flags, format: 'office' }
       // Minimal OOXML package: passes the ZIP check, the stub converter does the rest.

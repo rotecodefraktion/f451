@@ -16,6 +16,13 @@ what to do after an upgrade; how to upgrade is described in
 > This page is generated from [CHANGELOG.md](https://github.com/rotecodefraktion/f451/blob/main/CHANGELOG.md)
 > in the f451 repository. Changes belong there.
 
+## Unreleased
+
+**Added**
+- Web clipper: a clip can replace an existing page ([#202](https://github.com/rotecodefraktion/f451/issues/202)). If there is already a
+  page with this title, "Take over as new version" makes the clip a draft of that
+  page and puts it to review. Title, tags, address and history stay.
+
 ## 1.6.1 — 2027-01-01
 
 Fixes the page tree: large spaces and renaming in Safari. Updating is

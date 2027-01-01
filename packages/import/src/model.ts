@@ -77,6 +77,10 @@ export interface ImportOptions {
   update: boolean
   release: boolean
   dryRun: boolean
+  /** The tree's one page becomes a new version of the page in its
+   *  `knownF451Id`: only the body is replaced (title, tags, place and path
+   *  stay) and no page is ever created. Needs `update`. */
+  replace?: boolean
   /** Checked between pages; an abort never interrupts a page in progress. */
   signal?: AbortSignal
   /** Origin for every node whose source has none of its own (neither

@@ -8,6 +8,11 @@ with a new major version.
 
 ## [Unreleased]
 
+### Added
+- Web clipper: a clip can replace an existing page (#202). If there is already a
+  page with this title, "Take over as new version" makes the clip a draft of that
+  page and puts it to review. Title, tags, address and history stay.
+
 ## [1.6.1] — 2027-01-01
 
 Fixes the page tree: large spaces and renaming in Safari. Updating is
