@@ -63,6 +63,7 @@ describe.sequential('DELETE /api/pages/:id: request deletion through review', ()
     await seed('loeschen/kind-b/index.md', page('kind-b', 'Child B'))
     await seed('loeschen/kind-b/_media/note.txt', 'media')
     await seed('mit-draft/index.md', page('mit-draft', 'With draft'))
+    await seed('nochmal/index.md', page('nochmal', 'Requested twice'))
     await seed('busy/index.md', page('busy', 'Busy parent'))
     await seed('busy/busy-kind/index.md', page('busy-kind', 'Busy child'))
 
@@ -217,6 +218,29 @@ describe.sequential('DELETE /api/pages/:id: request deletion through review', ()
     const again = await deleteAs(writerSession, 'loeschen')
     expect(again.statusCode).toBe(200)
     expect(again.json().review.number).toBe(body.review.number)
+  })
+
+  it('requested again right after discarding → a new review that stays open and can be released (#196)', async () => {
+    const first = (await deleteAs(writerSession, 'nochmal')).json() as { review: { number: number } }
+    // Forgejo closes a review that is not brand-new only after a good second.
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    const discarded = await app.inject({
+      method: 'DELETE',
+      url: '/api/pages/nochmal/draft',
+      cookies: cookiesOf(writerSession),
+    })
+    expect(discarded.statusCode).toBe(204)
+    const second = (await deleteAs(writerSession, 'nochmal')).json() as { review: { number: number } }
+    expect(second.review.number).not.toBe(first.review.number)
+
+    const released = await app.inject({
+      method: 'POST',
+      url: '/api/pages/nochmal/release',
+      cookies: cookiesOf(writerSession),
+      payload: {},
+    })
+    expect(released.statusCode).toBe(200)
+    await expect(provider.readFile(repo, 'nochmal/index.md', 'main')).rejects.toBeInstanceOf(NotFoundError)
   })
 
   it('draft-only page (never released) → 200 without review; branch and rows gone', async () => {

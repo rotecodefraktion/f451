@@ -16,6 +16,13 @@ what to do after an upgrade; how to upgrade is described in
 > This page is generated from [CHANGELOG.md](https://github.com/rotecodefraktion/f451/blob/main/CHANGELOG.md)
 > in the f451 repository. Changes belong there.
 
+## Unreleased
+
+**Fixed**
+- A deletion or a review requested within a second or two after discarding the
+  previous one no longer disappears: discarding now waits until the Git server
+  has closed the old review ([#196](https://github.com/rotecodefraktion/f451/issues/196)).
+
 ## 1.6.2 — 2027-01-01
 
 Links to missing pages are no longer errors, pages are found by their aliases,
