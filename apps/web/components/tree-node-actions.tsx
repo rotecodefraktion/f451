@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { SessionExpiredError, movePage, type MovePageResult } from '../lib/editor/client-api'
 import { apiErrorText } from '../lib/i18n/api-error-text.js'
@@ -172,7 +173,8 @@ export function TreeNodeActions({ space, node, allNodes }: TreeNodeActionsProps)
   async function onRenameSubmit(event: React.FormEvent) {
     event.preventDefault()
     const trimmed = title.trim()
-    if (trimmed.length === 0 || trimmed === node.title) return
+    if (trimmed.length === 0) return
+    if (trimmed === node.title) return closeAndReset(renameDialogRef.current)
     await submitMove({ title: trimmed })
   }
 
@@ -252,8 +254,11 @@ export function TreeNodeActions({ space, node, allNodes }: TreeNodeActionsProps)
 
       {/* Only while open: this component exists once per page of the space, and
           the move dialog lists every page, so closed dialogs would make the
-          document grow with the square of the number of pages. */}
-      {openDialog === 'rename' && (
+          document grow with the square of the number of pages.
+          They hang on the body, not in the tree: an entry is draggable, and
+          Safari turns a click that moves by a few pixels into a drag, even in
+          a dialog. */}
+      {openDialog === 'rename' && createPortal(
         <dialog
           ref={renameDialogRef}
           className="newpage-dialog"
@@ -288,10 +293,11 @@ export function TreeNodeActions({ space, node, allNodes }: TreeNodeActionsProps)
               </button>
             </div>
           </form>
-        </dialog>
+        </dialog>,
+        document.body,
       )}
 
-      {openDialog === 'move' && (
+      {openDialog === 'move' && createPortal(
         <dialog
           ref={moveDialogRef}
           className="newpage-dialog"
@@ -327,7 +333,8 @@ export function TreeNodeActions({ space, node, allNodes }: TreeNodeActionsProps)
               </button>
             </div>
           </form>
-        </dialog>
+        </dialog>,
+        document.body,
       )}
     </span>
   )

@@ -12,6 +12,8 @@ with a new major version.
 - Pages of a large space load again. The page tree carried a hidden list of all
   pages for every page; with 2,000 pages a single view was 490 MB and took more
   than 40 seconds. It is now 5.5 MB and 0.6 seconds.
+- Renaming and moving a page from the page tree works in Safari. A click on a
+  button of the dialog got lost when the pointer moved by a few pixels.
 
 ## [1.6.0] — 2026-12-31
 
