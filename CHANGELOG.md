@@ -8,6 +8,12 @@ with a new major version.
 
 ## [Unreleased]
 
+## [1.6.2] — 2027-01-01
+
+Links to missing pages are no longer errors, pages are found by their aliases,
+and the web clipper can replace a page. No breaking changes and no database
+migration when coming from 1.6.1.
+
 **Operators, after upgrading:** run `POST /admin/reindex` once (#205, #206).
 
 ### Added
