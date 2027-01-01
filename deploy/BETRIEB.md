@@ -224,9 +224,9 @@ After total loss (spec §8): the index is purely derived from Forgejo, ONLY
      -H 'Content-Type: application/json' \
      -d '{}'
    ```
-   **With OIDC active, this plain `curl` gets a 401:** `/admin/*` then needs a
-   signed-in session in addition to the token. Sign in to the wiki first and
-   send the request from the browser, as described in section 3a.
+   The request answers when all spaces are done; a space with 2,000 pages takes
+   about two minutes. A reverse proxy in front of the wiki may give up earlier.
+   The reindex then still runs to the end.
 
    `$F451_ADMIN_TOKEN` is the value from `.env` (section 2) — without a correct
    bearer token the endpoint answers 401 (wrong token) or 503 (token not
@@ -278,14 +278,8 @@ curl -X POST https://<api-host>/admin/backfill-ids \
   -H 'Content-Type: application/json' \
   -d '{"space":"<space-id>"}'
 ```
-Needs the admin token (`F451_ADMIN_TOKEN`) AND — like `POST /admin/reindex` — a
-signed-in session (the same known behaviour, see issue #24: with OIDC active,
-`/admin/*` requires a session in addition to the bearer token,
-`apps/api/test/admin-session-gate.test.ts`). A bearer-only call without a
-session (e.g. plain `curl` from outside the browser) therefore reproducibly gets
-`401` — make the call in the context of a signed-in admin (e.g. with a fetch in
-the browser DevTools using the existing session cookie), not with plain
-curl/bearer.
+Needs the admin token (`F451_ADMIN_TOKEN`), like `POST /admin/reindex`. A
+signed-in session is not needed in addition (issue #24).
 
 **Properties:**
 - **Idempotent** — safe to run several times. Pages that already have an `id`

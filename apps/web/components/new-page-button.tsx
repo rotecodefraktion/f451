@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
-import { OPEN_NEW_PAGE_EVENT } from '../lib/commands'
+import { OPEN_NEW_PAGE_EVENT, type OpenNewPageDetail } from '../lib/commands'
 import { ClientApiError, createPage, listTemplates, type TemplateSummary } from '../lib/editor/client-api'
 import { apiErrorText } from '../lib/i18n/api-error-text.js'
 import { useT } from '../lib/i18n/provider.js'
@@ -116,9 +116,13 @@ export function NewPageButton({ space }: NewPageButtonProps) {
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
 
-  // Second way in besides the button: the "new page" command (#105).
+  // Other ways in besides the button: the "new page" command (#105), and a link
+  // to a page that does not exist yet, which brings its title along. Closing
+  // resets the title (see `onClose` below).
   useEffect(() => {
-    function onOpenRequest() {
+    function onOpenRequest(event: Event) {
+      const detail = (event as CustomEvent<OpenNewPageDetail | null>).detail
+      if (detail) setTitle(detail.title)
       setOpen(true)
     }
     document.addEventListener(OPEN_NEW_PAGE_EVENT, onOpenRequest)

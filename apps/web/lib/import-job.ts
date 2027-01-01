@@ -205,6 +205,8 @@ export interface FileImportOptions {
   update: boolean
   release: boolean
   dryRun: boolean
+  /** `html` only: the upload's one page becomes a new version of this page. */
+  replacePageId?: string
 }
 
 /**
@@ -234,6 +236,7 @@ export function fileImportForm(file: Blob, fileName: string, opts: FileImportOpt
   }
   const parent = opts.parentId.trim()
   if (parent) form.append('parentId', parent)
+  if (opts.replacePageId) form.append('replacePageId', opts.replacePageId)
   form.append('update', String(opts.update))
   form.append('release', String(opts.release))
   form.append('dryRun', String(opts.dryRun))

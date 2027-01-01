@@ -23,12 +23,17 @@ label {
   font-weight: 600;
 }
 
-input {
+input,
+select {
   box-sizing: border-box;
   width: 100%;
   margin-top: 0.25rem;
   padding: 0.5rem;
   font: inherit;
+}
+
+select {
+  margin-bottom: 1rem;
 }
 
 button {

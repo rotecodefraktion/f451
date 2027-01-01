@@ -12,7 +12,9 @@ serialization — hence the golden files.
   (`frontmatter.title`, otherwise the first H1, otherwise `undefined`). Never throws.
 - **`renderHtml(markdown, opts)`** — renders sanitized HTML. Callback contract:
   - `resolveLink(rawTarget, kind)` — `{ href }` on a match, otherwise `null` →
-    the link target becomes `<span class="broken-link" title="…">` without `href`.
+    the link becomes a `<span>` without `href`: `<span class="missing-page" data-title="…">`
+    when the target names a page that does not exist yet (`missingPageTitle`), otherwise
+    `<span class="broken-link" title="…">`.
   - `resolveImage?(src)` — rewrites relative image paths (e.g. to the page's
     media endpoint); without the callback, paths stay unchanged.
 
@@ -69,7 +71,8 @@ the module comment in `src/diff.ts` for details.
 `opts.resolveLink`/`opts.resolveImage` are passed through to the
 `same`/`added`/`removed` blocks as with `renderHtml` (NOT into the word diff, which shows the
 Markdown source). Without `resolveLink`, the default marks every wikilink/relative link
-as `broken-link` (without a resolver passed in, the diff does not know the page graph).
+as `missing-page` or `broken-link` (without a resolver passed in, the diff does not know the
+page graph).
 
 **Deliberately not built (YAGNI):** no syntax highlighting in the code block diff, no
 moved-block detection.
@@ -85,7 +88,7 @@ indexer: a broken page never blocks the whole run (spec section 9).
 ## Security boundary
 
 `renderHtml` sanitizes with `rehype-sanitize` (GitHub default schema + extensions
-for `broken-link` spans and alert boxes). Among other things, `<script>`, `<iframe>`,
+for `broken-link`/`missing-page` spans and alert boxes). Among other things, `<script>`, `<iframe>`,
 `<style>`, event handler attributes (`onerror` etc.) and `javascript:` URLs are removed. Raw
 inline HTML deliberately goes through `rehype-raw` (otherwise `remark-rehype` would swallow it
 completely instead of sanitizing it) — harmless tags such as

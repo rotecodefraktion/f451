@@ -66,11 +66,10 @@ export interface MarkdownDiff {
 }
 
 export interface DiffMarkdownOptions {
-  /** Wie `RenderOptions.resolveLink`, aber optional: Default markiert jeden Wikilink/
-   *  relativen Link in `same`/`added`/`removed`-Blöcken als `broken-link` (Erster-Run-
-   *  Vereinfachung — der Diff kennt ohne übergebenen Resolver den Seitengraph nicht;
-   *  siehe README). Greift NICHT im Wort-Diff (der zeigt die Markdown-QUELLE, keinen
-   *  aufgelösten Link). */
+  /** Like `RenderOptions.resolveLink`, but optional: by default every wikilink/relative
+   *  link in `same`/`added`/`removed` blocks is marked as unresolvable (`missing-page` or
+   *  `broken-link`; without a resolver the diff does not know the page graph, see README).
+   *  Does NOT apply to the word diff, which shows the Markdown SOURCE. */
   resolveLink?: RenderOptions['resolveLink']
   resolveImage?: RenderOptions['resolveImage']
 }

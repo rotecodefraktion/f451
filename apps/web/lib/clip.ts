@@ -11,7 +11,7 @@ import { fromHtml } from 'hast-util-from-html'
 import { toHtml } from 'hast-util-to-html'
 import { zipBlob } from './folder-zip'
 import { eventHref, type JobView } from './import-job'
-import { wikiPageReviewHref } from './urls'
+import { wikiPageHref, wikiPageReviewHref } from './urls'
 
 export const CLIP_MESSAGE = 'f451-clip'
 /** The page's answer; the extension repeats its message until it sees this. */
@@ -47,7 +47,15 @@ export interface Clip {
   omitted: { url: string; reason: OmitReason }[]
 }
 
-export type ClipMessage = { ok: true; clip: Clip } | { ok: false; reason: 'shape' | 'size' }
+/** Target chosen in the extension's settings. Only selects it in the form; whether
+ *  the user may write there is for the API to decide. */
+export interface ClipPreset {
+  space: string
+  /** Empty: top level of the space. */
+  parentId: string
+}
+
+export type ClipMessage = { ok: true; clip: Clip; preset: ClipPreset | null } | { ok: false; reason: 'shape' | 'size' }
 
 function isRecord(x: unknown): x is Record<string, unknown> {
   return typeof x === 'object' && x !== null && !Array.isArray(x)
@@ -65,6 +73,12 @@ function httpUrl(raw: unknown): URL | null {
   } catch {
     return null
   }
+}
+
+/** Extensions before 1.6.2 send none. */
+function readPreset(raw: unknown): ClipPreset | null {
+  if (!isRecord(raw) || typeof raw.space !== 'string' || typeof raw.parentId !== 'string') return null
+  return { space: raw.space, parentId: raw.parentId }
 }
 
 /** Decoded size of a base64 string; null if it is not base64. */
@@ -122,7 +136,11 @@ export function readClipMessage(data: unknown): ClipMessage | null {
   }
   if (total > MAX_CLIP_BYTES) return size
 
-  return { ok: true, clip: { title: collapse(raw.title) || url.hostname, url: url.href, html: raw.html, images, omitted } }
+  return {
+    ok: true,
+    clip: { title: collapse(raw.title) || url.hostname, url: url.href, html: raw.html, images, omitted },
+    preset: readPreset(data.preset),
+  }
 }
 
 /** Whether two messages carry the same clip: the extension repeats its message
@@ -242,18 +260,29 @@ export function buildClipZip(
 export type ClipOutcome =
   | { kind: 'done'; href: string }
   /** A page or draft with the same path is in the way. */
-  | { kind: 'exists'; href: string }
+  | { kind: 'exists'; href: string; pageId: string }
+  /** The page to replace has an open draft; nothing was written. */
+  | { kind: 'draft-open'; href: string }
+  /** The page to replace already has this content. */
+  | { kind: 'unchanged'; href: string }
   | { kind: 'failed'; reason: string | null }
 
 /** What a finished import job means for its one page. A job also ends as
  *  `done` when the page failed, so the page's event decides. */
 export function clipOutcome(view: JobView): ClipOutcome {
   for (const event of view.events) {
+    if (event.status === 'skipped' && event.pageId) {
+      // The review address also serves a page that only exists as a draft.
+      if (event.reason === 'draft already open') {
+        return { kind: 'draft-open', href: wikiPageReviewHref(view.space, event.pageId) }
+      }
+      if (event.reason === 'unchanged') return { kind: 'unchanged', href: wikiPageHref(view.space, event.pageId) }
+    }
     const href = eventHref(view.space, event)
     if (href) return { kind: 'done', href }
   }
   const existingId = view.events.find((e) => e.existingId)?.existingId
   // The review address leads on to the page if there is no open review.
-  if (existingId) return { kind: 'exists', href: wikiPageReviewHref(view.space, existingId) }
+  if (existingId) return { kind: 'exists', href: wikiPageReviewHref(view.space, existingId), pageId: existingId }
   return { kind: 'failed', reason: view.events.find((e) => e.reason)?.reason ?? null }
 }

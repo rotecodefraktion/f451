@@ -44,13 +44,19 @@ export const clip = {
   spacesUnavailable: 'Die Spaces stehen erst nach der Anmeldung oder einem erneuten Versuch zur Auswahl.',
   noSpaces: 'Du hast in keinem Space Schreibrecht.',
   treeFailed: 'Die Seiten dieses Space konnten nicht geladen werden; zur Wahl steht nur die Wurzel.',
+  presetGone:
+    'Das in der Erweiterung eingestellte Ziel gibt es nicht mehr, oder du hast dort kein Schreibrecht. Bitte prüfe Space und übergeordnete Seite.',
   create: 'Entwurf anlegen',
   creating: 'Wird hochgeladen …',
   done: 'Der Entwurf ist angelegt und wartet im Review auf Freigabe.',
   openDraft: 'Entwurf im Review öffnen',
   failed: 'Der Entwurf konnte nicht angelegt werden.',
   exists:
-    'An dieser Stelle gibt es schon eine Seite oder einen Entwurf mit diesem Titel. Ändere im Formular den Titel oder wähle eine andere übergeordnete Seite. Soll die neue Fassung die alte ersetzen, lösche zuerst die alte Seite.',
+    'An dieser Stelle gibt es schon eine Seite oder einen Entwurf mit diesem Titel. Soll die neue Fassung die alte ersetzen, übernimm sie als neue Fassung: Sie geht als Entwurf ins Review, Adresse und Verlauf der Seite bleiben. Sonst ändere im Formular den Titel oder wähle eine andere übergeordnete Seite.',
+  replace: 'Als neue Fassung übernehmen',
+  draftOpen:
+    'Diese Seite hat schon einen offenen Entwurf, deshalb wurde nichts übernommen. Gib den Entwurf auf der Seite frei oder verwirf ihn und versuche es dann erneut.',
+  unchanged: 'Die Seite hat bereits diesen Inhalt — es wurde nichts verändert.',
   openExisting: 'Vorhandene Seite öffnen',
   back: 'Zurück zum Formular',
   errors: {

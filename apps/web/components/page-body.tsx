@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { OPEN_NEW_PAGE_EVENT, type OpenNewPageDetail } from '../lib/commands'
 import { fallbackAnchorId } from '../lib/hash-target'
 import { useT } from '../lib/i18n/provider.js'
 import { previewPosition } from '../lib/link-preview'
@@ -34,6 +35,9 @@ async function fetchPreview(pageId: string, section: string | null): Promise<Lin
 
 export interface PageBodyProps {
   html: string
+  /** Links to pages that do not exist yet open the new page dialog. Without it
+   *  they are only marked (readers, frozen releases). */
+  canCreate?: boolean
 }
 
 /**
@@ -51,8 +55,12 @@ export interface PageBodyProps {
  * und wird per `dangerouslySetInnerHTML` gesetzt (React führt dabei keine
  * `<script>` aus).
  */
-export function PageBody({ html }: PageBodyProps) {
+export function PageBody({ html, canCreate = false }: PageBodyProps) {
   const ref = useRef<HTMLElement>(null)
+  // One object per `html`: React 19 compares this prop by identity, and a new
+  // object on every render would rebuild the article and drop what the effects
+  // below add to it.
+  const content = useMemo(() => ({ __html: html }), [html])
   const dialogRef = useRef<HTMLDialogElement>(null)
   const { t } = useT()
   // Vollbild für Bilder und Diagramme (#67): nur bei Fingerbedienung — am
@@ -121,6 +129,42 @@ export function PageBody({ html }: PageBodyProps) {
     root.addEventListener('click', onClick)
     return () => root.removeEventListener('click', onClick)
   }, [t])
+
+  // Links to pages that do not exist yet (`span.missing-page`): a title text in
+  // the UI language for everyone; for people who can write they act as buttons
+  // that open the new page dialog with the title filled in.
+  useEffect(() => {
+    const root = ref.current
+    if (!root) return
+    for (const marker of root.querySelectorAll<HTMLElement>('.missing-page')) {
+      marker.title = t(canCreate ? 'read.missingPage.create' : 'read.missingPage.hint')
+      if (canCreate) {
+        marker.setAttribute('role', 'button')
+        marker.tabIndex = 0
+      } else {
+        marker.removeAttribute('role')
+        marker.removeAttribute('tabindex')
+      }
+    }
+    if (!canCreate) return
+
+    function activate(ev: Event) {
+      const marker = ev.target instanceof Element ? ev.target.closest<HTMLElement>('.missing-page') : null
+      const title = marker?.dataset.title
+      if (!title) return
+      ev.preventDefault()
+      document.dispatchEvent(new CustomEvent<OpenNewPageDetail>(OPEN_NEW_PAGE_EVENT, { detail: { title } }))
+    }
+    function onKeyDown(ev: KeyboardEvent) {
+      if (ev.key === 'Enter' || ev.key === ' ') activate(ev)
+    }
+    root.addEventListener('click', activate)
+    root.addEventListener('keydown', onKeyDown)
+    return () => {
+      root.removeEventListener('click', activate)
+      root.removeEventListener('keydown', onKeyDown)
+    }
+  }, [html, canCreate, t])
 
   // Mermaid diagrams (#104). mermaid is loaded lazily, only when the page
   // actually contains a ```mermaid block — pages without diagrams pay nothing.
@@ -303,7 +347,7 @@ export function PageBody({ html }: PageBodyProps) {
 
   return (
     <>
-      <article ref={ref} className="page-body" dangerouslySetInnerHTML={{ __html: html }} />
+      <article ref={ref} className="page-body" dangerouslySetInnerHTML={content} />
       {preview ? (
         <div ref={previewRef} className="link-preview" role="tooltip" id={tooltipId}>
           <strong>{preview.title}</strong>

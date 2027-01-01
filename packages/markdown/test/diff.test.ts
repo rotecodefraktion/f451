@@ -248,8 +248,16 @@ describe('diffMarkdown: opts.resolveLink/resolveImage', () => {
     expect(diff.blocks[1].html).toContain('href="/pages/ziel"')
   })
 
-  it('ohne resolveLink werden Wikilinks in same/added-Blöcken als broken-link markiert (Default)', () => {
-    const diff = diffMarkdown('Intro.\n', 'Intro.\n\nSiehe [[ziel]].\n')
-    expect(diff.blocks[1].html).toContain('broken-link')
+  it('marks every wikilink in same/added blocks as unresolvable without resolveLink (default)', () => {
+    const diff = diffMarkdown('Intro.\n', 'Intro.\n\nSiehe [[ziel]] und [[ordner/ziel]].\n')
+    expect(diff.blocks[1].html).toContain('class="missing-page"')
+    expect(diff.blocks[1].html).toContain('data-title="ziel"')
+    expect(diff.blocks[1].html).toContain('class="broken-link"')
+  })
+
+  it('keeps the missing-page marker in blocks that pass the diff sanitizer (footnotes)', () => {
+    const diff = diffMarkdown('Intro.\n', 'Intro.\n\nSee [[Target]].[^1]\n\n[^1]: Note.\n')
+    expect(diff.blocks[1].html).toContain('class="missing-page"')
+    expect(diff.blocks[1].html).toContain('data-title="Target"')
   })
 })

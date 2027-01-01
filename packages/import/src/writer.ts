@@ -1,5 +1,13 @@
 import { F451ApiError, type F451Api, type TreeNode } from './api.js'
-import { buildPageContent, importUnchanged, mergeIntoExisting, originOf, readSource } from './frontmatter.js'
+import {
+  buildPageContent,
+  importUnchanged,
+  mergeIntoExisting,
+  originOf,
+  readSource,
+  replaceBody,
+  sameBody,
+} from './frontmatter.js'
 import { rewriteLinks } from './links.js'
 import type {
   ExistingScan,
@@ -136,6 +144,29 @@ export function updatableInSubtree<T extends { origin?: string }>(pages: T[], or
   return pages.length === 1 && !pages[0]!.origin ? pages : []
 }
 
+/** Every published page of the space in tree order, without reading any. */
+async function listPages(api: Pick<WriterApi, 'tree'>, space: string, parentId?: string): Promise<ExistingScan> {
+  const pages: ExistingScan['pages'] = []
+  const walk = (nodes: TreeNode[], inSubtree: boolean) => {
+    for (const n of nodes) {
+      pages.push({ id: n.id, title: n.title, inSubtree })
+      walk(n.children ?? [], inSubtree || n.id === parentId)
+    }
+  }
+  walk(await api.tree(space), !parentId)
+  return { pages, sources: new Map() }
+}
+
+/** Whether the page has a draft; a page that only exists as one is not in the
+ *  tree. Any failure counts as "no draft". */
+async function hasDraft(api: Pick<WriterApi, 'getDraft'>, id: string): Promise<boolean> {
+  try {
+    return (await api.getDraft(id)) !== null
+  } catch {
+    return false
+  }
+}
+
 /** Reads the target space once: the whole tree, and the frontmatter source of
  *  every page in the target subtree (below `parentId`, or the whole space
  *  without one). Shared by the writer and the ID counter of a Word import, so
@@ -145,15 +176,7 @@ export async function scanExisting(
   space: string,
   parentId?: string,
 ): Promise<ExistingScan> {
-  const pages: ExistingScan['pages'] = []
-  const walk = (nodes: TreeNode[], inSubtree: boolean) => {
-    for (const n of nodes) {
-      pages.push({ id: n.id, title: n.title, inSubtree })
-      walk(n.children ?? [], inSubtree || n.id === parentId)
-    }
-  }
-  walk(await api.tree(space), !parentId)
-  const sources = new Map<string, SourceRef | null>()
+  const { pages, sources } = await listPages(api, space, parentId)
   for (const p of pages) if (p.inSubtree) sources.set(p.id, await readPageSource(api, p.id))
   return { pages, sources }
 }
@@ -291,7 +314,10 @@ export async function importTree(
   // A source without an origin of its own (file imports) gets the run's.
   const stamped = (ref: SourceRef): SourceRef =>
     originOf(ref) || !opts.origin ? ref : { ...ref, origin: opts.origin }
-  const scan = opts.existing ?? (await scanExisting(api, target.space, target.parentId))
+  // A replacement names its page, so no page has to be read to find it.
+  const scan =
+    opts.existing ??
+    (opts.replace ? await listPages(api, target.space) : await scanExisting(api, target.space, target.parentId))
   const existing = await findExisting(api, scan, entries, (ref) => originOf(stamped(ref)))
   /** `previousTitle` for the report when an update renames the page. */
   const renamed = (pageId: string, title: string) => {
@@ -302,9 +328,22 @@ export async function importTree(
   // 1. pass one: create pages, parents before children
   const ids = new Map<string, string>() // sourceId → f451 id
   const created = new Map<string, { baseSha: string }>()
+  const onePageNeeded = 'replacing a page needs an upload with exactly one page'
+  if (opts.replace && entries.length === 0) {
+    report.failed.push({ sourceId: 'replace', title: '', reason: onePageNeeded })
+    onEvent({ kind: 'page', sourceId: 'replace', title: '', status: 'failed', reason: onePageNeeded })
+  }
   for (const { node, parent } of entries) {
     if (aborted()) break
     const sid = node.sourceRef.id
+    if (opts.replace) {
+      const pageId = node.knownF451Id
+      if (entries.length !== 1) fail(node, onePageNeeded)
+      else if (pageId && existing.pageIds.has(pageId)) ids.set(sid, pageId)
+      else if (pageId && (await hasDraft(api, pageId))) skip(node, pageId, 'draft already open')
+      else fail(node, 'the page to replace does not exist in this space')
+      continue
+    }
     const tagged = node.knownF451Id && existing.pageIds.has(node.knownF451Id) ? node.knownF451Id : undefined
     const known = tagged ?? existing.match(node)
     if (known) {
@@ -361,12 +400,15 @@ export async function importTree(
 
   // 2. pass two: content, media, review
   onEvent({ kind: 'phase', phase: 'writing' })
-  for (const [index, { node }] of entries.entries()) {
+  for (const [index, entry] of entries.entries()) {
     if (aborted()) {
       await cancelRest(entries.slice(index))
       break
     }
-    const sid = node.sourceRef.id
+    const sid = entry.node.sourceRef.id
+    // A replaced page keeps its title, so the run reports it under that one.
+    const kept = opts.replace ? existing.titles.get(ids.get(sid) ?? '') : undefined
+    const node = kept === undefined ? entry.node : { ...entry.node, title: kept }
     const pageId = ids.get(sid)
     if (!pageId || failedIds.has(sid)) continue
     const isNew = created.has(sid) || (opts.dryRun && pageId === `dry-${sid}`)
@@ -440,23 +482,27 @@ export async function importTree(
       const source = stamped(node.sourceRef)
       const content = isNew
         ? buildPageContent({ id: pageId, title: node.title, tags: node.tags, aliases: node.aliases, source, body: markdown })
-        : mergeIntoExisting(existingContent, {
-            title: node.title,
-            tags: node.tags,
-            aliases: node.aliases,
-            body: markdown,
-            ...(source.origin ? { origin: source.origin } : {}),
-          })
+        : opts.replace
+          ? replaceBody(existingContent, markdown)
+          : mergeIntoExisting(existingContent, {
+              title: node.title,
+              tags: node.tags,
+              aliases: node.aliases,
+              body: markdown,
+              ...(source.origin ? { origin: source.origin } : {}),
+            })
       if (
         !isNew &&
         uploaded === 0 &&
-        importUnchanged(existingContent, {
-          title: node.title,
-          tags: node.tags,
-          aliases: node.aliases,
-          body: markdown,
-          ...(source.origin ? { origin: source.origin } : {}),
-        })
+        (opts.replace
+          ? sameBody(existingContent, markdown)
+          : importUnchanged(existingContent, {
+              title: node.title,
+              tags: node.tags,
+              aliases: node.aliases,
+              body: markdown,
+              ...(source.origin ? { origin: source.origin } : {}),
+            }))
       ) {
         discardOnFail = false
         await api.discardDraft(pageId)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { findMention, linkMention, mentionTerms, renderHtml } from '../src/index.js'
 
 const render = (markdown: string): string =>
-  renderHtml(markdown, { resolveLink: (target) => (target === 'missing' ? null : { href: `/${target}` }) })
+  renderHtml(markdown, { resolveLink: (target) => (target.startsWith('missing') ? null : { href: `/${target}` }) })
 
 /** Finds in the rendered page and links in its source: both must agree. */
 function expectLinked(markdown: string, terms: string[], expected: string): void {
@@ -67,7 +67,7 @@ describe('mentions in HTML and source', () => {
     expectLinked('Use C++ (new).', ['C++ (new)'], 'Use [[p1|C++ (new)]].')
   })
 
-  it('skips code, links, broken links and headings', () => {
+  it('skips code, links, links to missing pages, broken links and headings', () => {
     expectNoMention(
       [
         '# Backup',
@@ -75,7 +75,7 @@ describe('mentions in HTML and source', () => {
         'Setext Backup',
         '---',
         '',
-        '`Backup` [Backup](x.md) [the Backup][ref] [[Backup]] [[id|Backup]] [[missing|Backup]] <https://backup.example>',
+        '`Backup` [Backup](x.md) [the Backup][ref] [[Backup]] [[id|Backup]] [[missing|Backup]] [[missing/path|Backup]] <https://backup.example>',
         '',
         '```',
         'Backup',

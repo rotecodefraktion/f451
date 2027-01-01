@@ -42,13 +42,19 @@ export const clip: Messages['clip'] = {
   spacesUnavailable: 'The spaces can be chosen after signing in or trying again.',
   noSpaces: 'You have no write permission in any space.',
   treeFailed: 'The pages of this space could not be loaded; only the space root can be chosen.',
+  presetGone:
+    'The target set in the extension no longer exists, or you may not write there. Please check space and parent page.',
   create: 'Create draft',
   creating: 'Uploading …',
   done: 'The draft has been created and waits in review for release.',
   openDraft: 'Open draft in review',
   failed: 'The draft could not be created.',
   exists:
-    'There is already a page or draft with this title in this place. Change the title in the form or choose another parent page. If the new version is to replace the old one, delete the old page first.',
+    'There is already a page or draft with this title in this place. If the new version is to replace the old one, take it over as a new version: it goes to review as a draft, and the page keeps its address and history. Otherwise change the title in the form or choose another parent page.',
+  replace: 'Take over as new version',
+  draftOpen:
+    'This page already has an open draft, so nothing was taken over. Release or discard that draft on the page, then try again.',
+  unchanged: 'The page already has this content — nothing was changed.',
   openExisting: 'Open existing page',
   back: 'Back to the form',
   errors: {

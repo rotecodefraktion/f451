@@ -96,6 +96,11 @@ export const read = {
     brokenLinks_one: 'Ein Verweis auf dieser Seite ist nicht auflösbar',
     brokenLinks_other: '{count} Verweise auf dieser Seite sind nicht auflösbar',
   },
+  // Title text of a link to a page that does not exist yet (`components/page-body.tsx`).
+  missingPage: {
+    create: 'Noch nicht angelegt – Seite anlegen',
+    hint: 'Noch nicht angelegt',
+  },
   rail: {
     ariaLabel: 'Seiteninformationen',
     toc: 'Inhaltsverzeichnis',

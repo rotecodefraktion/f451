@@ -15,6 +15,7 @@ export * from './schema.js'
 export * from './classification.js'
 export * from './frontmatter-metadata.js'
 export * from './mentions.js'
+export * from './missing-page.js'
 export {
   CHANGELOG_LIMIT,
   compareVersions,
