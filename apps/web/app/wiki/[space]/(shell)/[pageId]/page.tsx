@@ -11,6 +11,7 @@ import { getT } from '../../../../../lib/i18n/server.js'
 import { parseImportOffer } from '../../../../../lib/import-job'
 import type { Outline } from '../../../../../lib/outline'
 import { formatUpdatedAt, pageStatusLabel } from '../../../../../lib/page-view'
+import { getSpaces } from '../../../../../lib/spaces'
 import {
   apiImportInstancesPath,
   apiPageBacklinksPath,
@@ -84,8 +85,9 @@ export default async function WikiPage({ params }: PageProps) {
   let outline: Outline | null
   let officeExport: boolean
   let bookmarks: PageRef[] | null
+  let canCreate: boolean
   try {
-    ;[data, miniGraph, metadataSchema, backlinks, outline, officeExport, bookmarks] = await Promise.all([
+    ;[data, miniGraph, metadataSchema, backlinks, outline, officeExport, bookmarks, canCreate] = await Promise.all([
       apiFetch<PageData | { redirectTo: string }>(`/api/pages/${encodeURIComponent(pageId)}`, {
         cookie: cookieHeader,
       }),
@@ -105,6 +107,12 @@ export default async function WikiPage({ params }: PageProps) {
       ),
       // State of the bookmark toggle (#106); shared with the layout's request.
       getBookmarks(cookieHeader),
+      // Links to pages that do not exist yet create them, for people who can
+      // write. Not from `data.workflow`: that is also null without a draft.
+      getSpaces(cookieHeader).then(
+        (spaces) => spaces.some((s) => s.id === spaceId && s.canWrite === true),
+        () => false,
+      ),
     ])
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
@@ -133,6 +141,7 @@ export default async function WikiPage({ params }: PageProps) {
         data={data}
         officeExport={officeExport}
         bookmarked={bookmarks ? bookmarks.some((b) => b.id === id) : null}
+        canCreate={canCreate}
       />
       <Rail
         headings={data.headings}

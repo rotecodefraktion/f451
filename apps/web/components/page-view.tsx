@@ -1,4 +1,4 @@
-import { placeFootnotes, type Classification } from '@f451/markdown'
+import { missingPageTitle, placeFootnotes, type Classification } from '@f451/markdown'
 import { BookmarkToggle } from './bookmark-toggle'
 import { Breadcrumb } from './breadcrumb'
 import { ExportDialog } from './export-dialog'
@@ -155,11 +155,14 @@ export async function PageView({
   data,
   officeExport = false,
   bookmarked,
+  canCreate,
 }: {
   data: PageData
   officeExport?: boolean
   /** `null`: unknown (the bookmarks could not be loaded) — no toggle then. */
   bookmarked: boolean | null
+  /** The user can write in the space: links to missing pages create them. */
+  canCreate: boolean
 }) {
   const { t, locale } = await getT()
   const crumbs = buildBreadcrumb(data.space, data.path, data.title)
@@ -167,7 +170,9 @@ export async function PageView({
   // Serverdaten, kein DOM-Zähler (s. `lib/page-view.ts#sectionSlugs`).
   const sections = sectionSlugs(data.headings)
   const hasFrontmatterIssue = data.errorStatus !== null || data.frontmatterErrors.length > 0
-  const hasBrokenLinks = data.brokenLinks.length > 0
+  // Links to pages that do not exist yet are marked in the text, not reported here.
+  const brokenLinks = data.brokenLinks.filter((target) => missingPageTitle(target) === null)
+  const hasBrokenLinks = brokenLinks.length > 0
   const workflow = data.workflow
   // `workflow !== null` impliziert bereits einen existierenden Draft-Branch
   // (`getWorkflowState` liefert sonst `null`, s. `apps/api/src/drafts/lifecycle.ts`)
@@ -407,9 +412,9 @@ export async function PageView({
             <div className="notice broken" role="status">
               <span className="ic">{WARN_ICON}</span>
               <div className="txt">
-                <b>{t('read.notices.brokenLinks', { count: data.brokenLinks.length })}</b>
+                <b>{t('read.notices.brokenLinks', { count: brokenLinks.length })}</b>
                 <ul className="notice-list">
-                  {data.brokenLinks.map((target, i) => (
+                  {brokenLinks.map((target, i) => (
                     <li key={i}>
                       <code>{target}</code>
                     </li>
@@ -422,7 +427,7 @@ export async function PageView({
       ) : null}
 
       <div className="body">
-        <PageBody html={bodyHtml} />
+        <PageBody html={bodyHtml} canCreate={canCreate} />
       </div>
 
       {statusBar ? (

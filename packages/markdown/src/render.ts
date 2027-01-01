@@ -11,6 +11,7 @@ import type { Options as SanitizeSchema } from 'rehype-sanitize'
 import rehypeStringify from 'rehype-stringify'
 import { visit } from 'unist-util-visit'
 import { parseImageAltSize } from './image-size.js'
+import { missingPageTitle } from './missing-page.js'
 import { createSlugger } from './slug.js'
 import { remarkWikiLinkTableCells } from './wikilink-table.js'
 import { remarkAlerts } from './alerts.js'
@@ -55,16 +56,22 @@ function isExcludedUrl(url: string): boolean {
   return url.includes('://') || url.startsWith('#') || url.startsWith('mailto:')
 }
 
-/** Wandelt einen Link-artigen Knoten in ein <span class="broken-link">-Äquivalent um.
- *  Ein mdast-'link'-Knoten würde in mdast-util-to-hast immer ein href aus url erzeugen —
- *  daher wird der Knoten stattdessen als 'strong' getarnt (leere Basis-properties) und
- *  per data.hName/hProperties auf <span> umgebogen, wie im Task-Brief vorgegeben. */
-function markBroken(node: MutableMdastNode, text: string): void {
+/** Turns an unresolvable link node into a <span>: `missing-page` with the title in
+ *  `data-title` when the target names a page that does not exist yet, `broken-link`
+ *  otherwise. An mdast 'link' always gets an href from its url in mdast-util-to-hast, so
+ *  the node poses as 'strong' (no properties of its own) and data.hName/hProperties
+ *  make it a <span>. */
+function markBroken(node: MutableMdastNode, rawTarget: string, text: string): void {
+  const missingTitle = missingPageTitle(rawTarget)
   node.type = 'strong'
   node.children = [{ type: 'text', value: text }]
   node.data = {
     hName: 'span',
-    hProperties: { className: 'broken-link', title: `Seite existiert nicht: ${text}` },
+    // No title text for a missing page: it follows the UI language, the reading view sets it.
+    hProperties:
+      missingTitle === null
+        ? { className: 'broken-link', title: `Seite existiert nicht: ${text}` }
+        : { className: 'missing-page', dataTitle: missingTitle },
   }
   delete node.value
   delete node.url
@@ -91,7 +98,7 @@ function remarkResolveLinks(opts: RenderOptions) {
           // Overrides nicht mehr.
           delete mutable.data
         } else {
-          markBroken(mutable, text)
+          markBroken(mutable, rawTarget, text)
         }
         return
       }
@@ -111,7 +118,7 @@ function remarkResolveLinks(opts: RenderOptions) {
         if (resolved) {
           mutable.url = resolved.href
         } else {
-          markBroken(mutable, textFromNode(node))
+          markBroken(mutable, url, textFromNode(node))
         }
         return
       }
@@ -376,7 +383,8 @@ export const baseSanitizeSchema: SanitizeSchema = (() => {
     // (geprüft gegen hast-util-sanitize@5 defaultSchema) — withMergedClassNames
     // legt dort einfach einen neuen Eintrag an, verhält sich also wie das
     // bisherige direkte Anhängen, ist aber einheitlich mit dem a-Fall.
-    span: [...withMergedClassNames(attrs.span, ['broken-link', 'yt-play'])],
+    // dataTitle: title of the page a `missing-page` span stands for (see markBroken).
+    span: [...withMergedClassNames(attrs.span, ['broken-link', 'missing-page', 'yt-play']), 'dataTitle'],
     // Alert-Boxen (Task 4): exakte Klassenliste statt /^alert/-Regex (Review-Auflage
     // aus Task 3) — verhindert, dass beliebige "alert*"-Klassen eingeschleust werden.
     // Phase 3d: 'yt-embed' + 'dataVideoId' analog für den YouTube-Thumbnail-Embed.
@@ -411,8 +419,8 @@ export const baseSanitizeSchema: SanitizeSchema = (() => {
 // --- Prozessor ---------------------------------------------------------------------
 
 /** Rendert Markdown zu sanitisiertem HTML. Frontmatter wird entfernt, Wikilinks und
- *  relative Links über resolveLink aufgelöst (nicht auflösbar -> span.broken-link,
- *  kein href), externe Links bekommen rel="noopener noreferrer", Bilder werden optional
+ *  relative Links über resolveLink aufgelöst (nicht auflösbar -> span.missing-page oder
+ *  span.broken-link, kein href), externe Links bekommen rel="noopener noreferrer", Bilder werden optional
  *  über resolveImage umgeschrieben. Heading-IDs nutzen dieselbe slugify-Quelle wie
  *  parsePage. Inline-HTML (z. B. <b>, <em>, <br>) wird bewusst durch die Pipeline
  *  gelassen (allowDangerousHtml + rehypeRaw) und danach von rehypeSanitize geprüft —

@@ -36,6 +36,16 @@ describe('renderHtml', () => {
     const html = renderHtml('[[fehlt/seite]]', resolve)
     expect(html).toContain('class="broken-link"')
     expect(html).not.toContain('href')
+    expect(html).not.toContain('missing-page')
+  })
+
+  it('marks a link by name to a page that does not exist yet as missing-page with its title', () => {
+    const html = renderHtml('[[Seite fehlt#Teil|dort]]', resolve)
+    expect(html).toContain('class="missing-page"')
+    expect(html).toContain('data-title="Seite fehlt"')
+    expect(html).toContain('>dort</span>')
+    expect(html).not.toContain('broken-link')
+    expect(html).not.toContain('href')
   })
 
   it('lässt externe Links unangetastet, ergänzt rel-Schutz', () => {

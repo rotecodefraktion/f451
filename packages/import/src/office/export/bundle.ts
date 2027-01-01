@@ -226,7 +226,7 @@ function transform(node: HNode, scope: PageScope): void {
       continue
     }
     // Unresolved links: plain text (as in the BookStack export).
-    if (child.tagName === 'span' && classes(child).includes('broken-link')) {
+    if (child.tagName === 'span' && classes(child).some((c) => c === 'broken-link' || c === 'missing-page')) {
       transform(child, scope)
       out.push(...child.children)
       continue

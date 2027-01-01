@@ -59,7 +59,7 @@ describe('renderForBookStack', () => {
 
   it('flattens broken links to text and counts them', () => {
     const r = renderForBookStack('[[p-nope|gone]]', 'p-a', ctx)
-    expect(r.html).not.toContain('broken-link')
+    expect(r.html).not.toContain('<span')
     expect(r.html).toContain('gone')
     expect(r.brokenLinks).toBe(1)
   })
