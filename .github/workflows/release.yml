@@ -2,7 +2,7 @@ name: release
 
 # On a version tag (v1.2.3): build the web, api and mcp images and publish
 # them to the GitHub Container Registry as ghcr.io/rotecodefraktion/f451-*:
-# <version>, <major>.<minor> and latest. Servers pull them with
+# <version> and <major>.<minor>. Servers pull them with
 # deploy/wiki/docker-compose.registry.yml (F451_REGISTRY=ghcr.io/rotecodefraktion).
 on:
   push:
@@ -31,10 +31,11 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository_owner }}/f451-${{ matrix.app }}
+          # A patch of an older line: `latest` stays with the newest version.
+          flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
           labels: |
             org.opencontainers.image.title=f451-${{ matrix.app }}
             org.opencontainers.image.licenses=LicenseRef-f451-1.1
