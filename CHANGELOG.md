@@ -8,6 +8,12 @@ with a new major version.
 
 ## [Unreleased]
 
+## [1.6.3] — 2027-01-01
+
+Reviews no longer disappear when they are requested right after discarding the
+previous one. No breaking changes, no database migration and no reindex when
+coming from 1.6.2.
+
 ### Fixed
 - A deletion or a review requested within a second or two after discarding the
   previous one no longer disappears: discarding now waits until the Git server
@@ -819,6 +825,11 @@ f451 License 1.1 — PolyForm Shield 1.0.0 with additional conditions: free to
 use, change and share, also commercially; a separate license is needed only to
 sell f451 or offer it as a paid hosted service. See `LICENSE.md`.
 
+[1.6.3]: https://github.com/rotecodefraktion/f451/releases/tag/v1.6.3
+[1.6.2]: https://github.com/rotecodefraktion/f451/releases/tag/v1.6.2
+[1.6.1]: https://github.com/rotecodefraktion/f451/releases/tag/v1.6.1
+[1.6.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.6.0
+[1.5.2]: https://github.com/rotecodefraktion/f451/releases/tag/v1.5.2
 [1.5.1]: https://github.com/rotecodefraktion/f451/releases/tag/v1.5.1
 [1.5.0]: https://github.com/rotecodefraktion/f451/releases/tag/v1.5.0
 [1.4.1]: https://github.com/rotecodefraktion/f451/releases/tag/v1.4.1
