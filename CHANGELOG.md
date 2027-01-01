@@ -24,6 +24,12 @@ with a new major version.
   page with this title, "Take over as new version" makes the clip a draft of that
   page and puts it to review. Title, tags, address and history stay.
 
+||||||| fa4b51c
+### Added
+- The web clipper runs in Safari on macOS (#199), as an app that contains the
+  extension. The release builds, signs and notarises it once the Apple
+  certificate is set up; see `apps/clipper/README.md`.
+
 ## [1.6.1] — 2027-01-01
 
 Fixes the page tree: large spaces and renaming in Safari. Updating is
