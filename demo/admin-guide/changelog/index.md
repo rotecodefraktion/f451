@@ -37,6 +37,8 @@ what to do after an upgrade; how to upgrade is described in
 **Fixed**
 - Links on other pages follow at once when a page is created, renamed or deleted.
   They kept their old state in the reading view until the next full reindex.
+- Long requests such as `POST /admin/reindex` of a large space no longer end with
+  a 500 after 30 seconds when they go through the web app.
 
 ## 1.6.1 — 2027-01-01
 

@@ -74,7 +74,7 @@ themes exist only in Postgres, see also `deploy/BETRIEB.md`, section 1.
 | `F451_GITHUB_TOKEN` | yes, if a space uses `provider:"github"` | Service account token for the GitHub API. |
 | `F451_WEBHOOK_SECRET_FORGEJO` | yes, for Forgejo webhooks | HMAC secret, must match the webhook secret stored in the Forgejo repo. |
 | `F451_WEBHOOK_SECRET_GITHUB` | yes, for GitHub webhooks | HMAC secret, must match the webhook secret stored in the GitHub repo. |
-| `F451_ADMIN_TOKEN` | yes, for `/admin/reindex` | Bearer token. If missing, the endpoint rejects **every** request with 503 (fail-closed). In addition to the admin token, `/admin/*` also requires a valid session when auth is active (see below). |
+| `F451_ADMIN_TOKEN` | yes, for `/admin/reindex` | Bearer token. If missing, the endpoint rejects **every** request with 503 (fail-closed). The token alone is enough, also when auth is active. |
 | `F451_OIDC_ISSUER` | no* | Issuer URL of the OpenID provider (Entra ID). Set OR `F451_GITHUB_LOGIN=1` = auth active: from then on `/api/*` and `/admin/*` require a session; `F451_TOKEN_KEY` becomes mandatory. If both are missing, the API keeps the 1c behaviour (everything open, no auth routes). |
 | `F451_OIDC_CLIENT_ID` | yes, if `F451_OIDC_ISSUER` is set | Client ID of the app registered with Entra. |
 | `F451_OIDC_CLIENT_SECRET` | yes, if `F451_OIDC_ISSUER` is set | Client secret of the app registration. |
