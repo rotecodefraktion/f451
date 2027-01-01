@@ -4,7 +4,8 @@ name: release
 # them to the GitHub Container Registry as ghcr.io/rotecodefraktion/f451-*:
 # <version>, <major>.<minor> and latest. Servers pull them with
 # deploy/wiki/docker-compose.registry.yml (F451_REGISTRY=ghcr.io/rotecodefraktion).
-# The web clipper extension goes to the GitHub release as a ZIP per browser.
+# The web clipper extension goes to the GitHub release as a ZIP per browser, for
+# Safari as a signed and notarised app.
 on:
   push:
     tags: ["v*.*.*"]
@@ -31,6 +32,60 @@ jobs:
       - run: gh release upload "$GITHUB_REF_NAME" apps/clipper/dist/*.zip --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clipper-safari
+          path: apps/clipper/dist/safari
+
+  # Skipped until the signing is set up (apps/clipper/README.md, "Safari"). Installs
+  # no packages: the certificate must not be within reach of foreign code.
+  clipper-safari:
+    needs: clipper
+    if: vars.APPLE_TEAM_ID != ''
+    runs-on: macos-26
+    environment: apple-signing
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: clipper-safari
+          path: apps/clipper/dist/safari
+      - name: Import the certificate
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(uuidgen)"
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$CERTIFICATE_PASSWORD" -k "$keychain" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+      - name: Build, sign and notarise
+        working-directory: apps/clipper
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          export NOTARY_KEY_FILE="$RUNNER_TEMP/notary.p8"
+          printf '%s' "$NOTARY_KEY" > "$NOTARY_KEY_FILE"
+          node safari.mjs --release
+      - run: gh release upload "$GITHUB_REF_NAME" apps/clipper/dist/f451-clipper-safari-*.zip --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Remove certificate and key
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/certificate.p12"
 
   images:
     runs-on: ubuntu-latest

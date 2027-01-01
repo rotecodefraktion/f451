@@ -13,6 +13,9 @@ const imagesStatus = document.querySelector<HTMLElement>('#images-status')!
 let savedAddress: string | undefined
 let imagesAllowed = false
 
+/** Safari asks for each website and ignores a request for all of them. */
+const IS_SAFARI = chrome.runtime.getURL('').startsWith('safari-web-extension:')
+
 form.addEventListener('submit', (event) => {
   event.preventDefault()
   const check = checkF451Address(input.value)
@@ -64,5 +67,9 @@ async function showSavedAddress(): Promise<void> {
 }
 
 localisePage()
+if (IS_SAFARI) {
+  imagesToggle.hidden = true
+  document.querySelector<HTMLElement>('#images-safari')!.hidden = false
+}
 showSavedAddress().catch(console.error)
 showImagePermission().catch(console.error)

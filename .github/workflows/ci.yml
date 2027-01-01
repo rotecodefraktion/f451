@@ -66,3 +66,22 @@ jobs:
         run: pnpm --filter @f451/web exec playwright install chromium --with-deps
       - name: Browser tests
         run: pnpm --filter @f451/web test:e2e
+
+  clipper-safari:
+    # The Safari app, unsigned: shows before a release whether Apple's tools still
+    # build it. Signed only in release.yml.
+    if: >-
+      (github.event_name == 'pull_request' && github.base_ref == 'main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.run_e2e)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @f451/clipper build
+      - run: node safari.mjs
+        working-directory: apps/clipper

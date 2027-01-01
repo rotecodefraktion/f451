@@ -16,6 +16,13 @@ what to do after an upgrade; how to upgrade is described in
 > This page is generated from [CHANGELOG.md](https://github.com/rotecodefraktion/f451/blob/main/CHANGELOG.md)
 > in the f451 repository. Changes belong there.
 
+## Unreleased
+
+**Added**
+- The web clipper runs in Safari on macOS ([#199](https://github.com/rotecodefraktion/f451/issues/199)), as an app that contains the
+  extension. The release builds, signs and notarises it once the Apple
+  certificate is set up; see `apps/clipper/README.md`.
+
 ## 1.6.1 — 2027-01-01
 
 Fixes the page tree: large spaces and renaming in Safari. Updating is
