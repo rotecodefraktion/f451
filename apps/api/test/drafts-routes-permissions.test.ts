@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import Fastify, { type FastifyInstance } from 'fastify'
-import { ConflictError, NotFoundError, type GitProvider } from '@f451/git-provider'
+import { ConflictError, NotFoundError, type GitProvider, type PullRequestInfo } from '@f451/git-provider'
 import { registerDraftsRoutes, type DraftsDeps } from '../src/routes/drafts.js'
 import { createDb, type Db } from '../src/db/client.js'
 import { pages, spaces as spacesTable } from '../src/db/schema.js'
@@ -102,6 +102,7 @@ describe.sequential('Draft-Routen: Berechtigungs-Gate-Vertrag (gestubbt, Phase 2
       listCommits: unexpected('listCommits'),
       createPullRequest: unexpected('createPullRequest'),
       getPullRequest: unexpected('getPullRequest'),
+      listPullRequests: async () => [],
       mergePullRequest: unexpected('mergePullRequest'),
     }
   }
@@ -418,6 +419,32 @@ describe.sequential('Draft-Routen: Berechtigungs-Gate-Vertrag (gestubbt, Phase 2
     })
     expect(getAfter.statusCode).toBe(404)
 
+    await app.close()
+  })
+
+  it('DELETE draft answers only once the old review is closed, so that the next one is new (#196)', async () => {
+    // Like Forgejo: the pull request stays open for a while after its branch is gone, and is
+    // listed under another head meanwhile.
+    const oldPr = { number: 7, state: 'open', title: 'Old', headBranch: 'draft/home', baseBranch: 'main', url: '', mergeable: null }
+    let stateCalls = 0
+    const provider: GitProvider = {
+      ...fakeProvider(),
+      listPullRequests: async () => [oldPr as PullRequestInfo],
+      getPullRequest: async () => ({ ...oldPr, state: ++stateCalls < 3 ? 'open' : 'closed' }) as PullRequestInfo,
+    }
+    const app = buildTestApp({
+      db,
+      spaces: [space],
+      access: { canRead: async () => true },
+      canWrite: async () => true,
+      getUserProvider: async () => provider,
+    })
+    await app.ready()
+    const request = { url: `/api/pages/${pageId}/draft`, headers: { 'x-test-user': 'u1' } }
+
+    expect((await app.inject({ method: 'POST', ...request })).statusCode).toBe(200)
+    expect((await app.inject({ method: 'DELETE', ...request })).statusCode).toBe(204)
+    expect(stateCalls).toBe(3)
     await app.close()
   })
 })

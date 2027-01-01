@@ -11,6 +11,7 @@ import {
   type VersionBump,
 } from '@f451/markdown'
 import { branchExists, cleanupMergedDraft } from '../drafts/lifecycle.js'
+import { waitForPrClosed } from '../drafts/pr-closing.js'
 import { draftBranchName } from '../drafts/branch-name.js'
 import { DraftUpdateContentLostError, updateDraft, type UpdateStrategy } from '../drafts/update.js'
 import { applyVersionOnDraft, fillReleaseMetadataOnDraft } from '../drafts/release-metadata.js'
@@ -70,14 +71,6 @@ function isoDateOnly(ms: number): string {
  *  hier nur Auskunft für die Review-Anzeige, kein Merge-Versuch). */
 const REVIEW_MERGEABLE_POLL_BUDGET_MS = 5_000
 const REVIEW_MERGEABLE_POLL_START_MS = 200
-
-/** Poll-Budget, bis Forgejo den ALTEN Review-PR nach der Branch-Löschung
- *  tatsächlich geschlossen hat (`POST /draft/update`, s.
- *  {@link waitForPrClosed}) — die Schließung läuft providerseitig asynchron
- *  (im Task-7-Dev-Smoke ~1 s nach `discardDraft`); 10 s als großzügige
- *  Obergrenze. */
-const UPDATE_PR_CLOSE_POLL_BUDGET_MS = 10_000
-const UPDATE_PR_CLOSE_POLL_START_MS = 250
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -149,84 +142,6 @@ export async function findOrCreateOpenPr(
   if (existing) return { pr: existing, created: false }
   const pr = await provider.createPullRequest(repo, { head: branch, base: 'main', title, body })
   return { pr, created: true }
-}
-
-/** Minimaler Logger-Vertrag für `waitForPrClosed`s Timeout-Zweig (Finding 2,
- *  Fix-Runde 1) — absichtlich nur die eine Methode, die gebraucht wird, statt
- *  ganz `FastifyBaseLogger` zu verlangen: Aufrufer außerhalb einer Route
- *  (z. B. Tests) können so einen trivialen Stub statt eines echten Loggers
- *  übergeben. */
-export interface WaitForPrClosedLogger {
-  warn(obj: Record<string, unknown>, msg: string): void
-}
-
-/** Injectbare Abhängigkeiten von `waitForPrClosed` (Finding 1+2, Fix-Runde 1):
- *  `now`/`sleep` machen das Poll-/Timeout-Verhalten deterministisch testbar
- *  (Muster `auth/permissions.ts`/`drafts/lifecycle.ts`: injectbare Uhr mit
- *  `Date.now`-Default; `apps/web/lib/editor/autosave.ts`: Zeit nie direkt aus
- *  dem Modul heraus). `log` ist der Timeout-Zweig-Kanal (Finding 2) — ohne
- *  Angabe (z. B. ein künftiger Nicht-Route-Aufrufer) bleibt er stumm statt zu
- *  crashen. */
-export interface WaitForPrClosedDeps {
-  now?: () => number
-  sleep?: (ms: number) => Promise<void>
-  log?: WaitForPrClosedLogger
-}
-
-/**
- * Wartet, bis PR `number` NICHT mehr in der Open-Liste des Branches auftaucht
- * (Race-Fix, Phase 2d Task 7 — im Dev-Smoke real beobachtet): Forgejo
- * schließt einen PR nach der Löschung seines Head-Branches ASYNCHRON. Ruft
- * `POST /draft/update` unmittelbar nach `discardDraft` die idempotente
- * PR-Anlage ({@link findOrCreateOpenPr}) auf, listet die den ALTEN,
- * faktisch bereits toten PR noch als offen und liefert ihn als „Bestand"
- * zurück, statt einen neuen zu eröffnen — kurz darauf schließt Forgejo ihn,
- * und es existiert GAR KEIN offener PR mehr (`GET /review` → dauerhaft 404,
- * der Review-Zustand der Seite ist verloren). Deshalb wird hier VOR der
- * Anlage-Logik auf die tatsächliche Schließung gewartet.
- *
- * TRADE-OFF (Finding 2, Fix-Runde 1), bewusst dokumentiert: das Poll-Budget
- * REDUZIERT die Race-Wahrscheinlichkeit, es beseitigt sie nicht absolut —
- * läuft das Budget ab, ohne dass der PR verschwindet (Provider hält ihn
- * wirklich offen, z. B. eine Forgejo-Version, die den PR beim schnellen
- * Branch-Neuanlegen doch weiterverwendet, ODER Forgejo braucht in diesem
- * Einzelfall länger als 10 s), ist das KEIN harter Fehler: die nachfolgende
- * idempotente Anlage (`findOrCreateOpenPr`) liefert dann eben diesen
- * weiterhin offenen PR als „Bestand" zurück statt einen neuen zu eröffnen —
- * schließt Forgejo ihn DANACH doch noch (derselbe Race, nur außerhalb des
- * Budgets), ist der zurückgegebene PR retrospektiv falsch und der
- * Review-Zustand kann wie vor Task 7 verloren gehen. Damit dieser
- * Grenzfall nicht spurlos bleibt, wird er hier geloggt; Recovery ist ein
- * erneutes `POST /review` (öffnet dann, weil kein PR mehr offen ist, einen
- * neuen).
- */
-export async function waitForPrClosed(
-  provider: GitProvider,
-  repo: RepoRef,
-  branch: string,
-  number: number,
-  deps: WaitForPrClosedDeps = {},
-): Promise<void> {
-  const now = deps.now ?? Date.now
-  const doSleep = deps.sleep ?? sleep
-  const deadline = now() + UPDATE_PR_CLOSE_POLL_BUDGET_MS
-  let delay = UPDATE_PR_CLOSE_POLL_START_MS
-  for (;;) {
-    const open = await provider.listPullRequests(repo, { head: branch, base: 'main', state: 'open' })
-    if (!open.some((pr) => pr.number === number)) return
-    const remaining = deadline - now()
-    if (remaining <= 0) {
-      deps.log?.warn(
-        { prNumber: number, branch, budgetMs: UPDATE_PR_CLOSE_POLL_BUDGET_MS },
-        'waitForPrClosed: Poll-Budget ausgeschöpft, Alt-PR gilt laut Provider weiterhin als offen — wird als '
-          + '„Bestand" zurückgegeben (Race-Wahrscheinlichkeit reduziert, kein absoluter Fix). Schließt der '
-          + 'Provider ihn danach doch noch, kann der Review-Zustand verloren gehen; Recovery: erneutes POST review.',
-      )
-      return
-    }
-    await doSleep(Math.min(delay, remaining))
-    delay *= 2
-  }
 }
 
 /**
@@ -1272,7 +1187,7 @@ export function registerWorkflowRoutes(app: FastifyInstance, deps: WorkflowDeps)
             // idempotente Anlage den sterbenden Alt-PR als "Bestand" zurück
             // und es bleibt am Ende gar kein offener PR übrig.
             if (result.previousPrNumber !== undefined) {
-              await waitForPrClosed(ctx.provider, ctx.space.repoRef, branch, result.previousPrNumber, {
+              await waitForPrClosed(ctx.provider, ctx.space.repoRef, result.previousPrNumber, {
                 log: req.log,
               })
             }

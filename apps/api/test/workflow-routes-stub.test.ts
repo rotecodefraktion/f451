@@ -13,10 +13,9 @@ import {
   findOrCreateOpenPr,
   isTolerableApproveError,
   registerWorkflowRoutes,
-  waitForPrClosed,
-  type WaitForPrClosedLogger,
   type WorkflowDeps,
 } from '../src/routes/workflow.js'
+import { waitForPrClosed, type WaitForPrClosedLogger } from '../src/drafts/pr-closing.js'
 import { ensureFrontmatterId } from '@f451/markdown'
 import { registerDraftsRoutes } from '../src/routes/drafts.js'
 import { draftBranchName } from '../src/drafts/branch-name.js'
@@ -175,7 +174,7 @@ describe.sequential('Workflow-Routen: Fehlerpfade (gestubbt, Phase 2d Task 3 Fix
       'Alt-PR verschwindet nach N Aufrufen aus der open-Liste → waitForPrClosed kehrt zurück, ' +
         'findOrCreateOpenPr legt DANACH einen NEUEN PR an (nicht den alten zurückgeben)',
       async () => {
-        let listCalls = 0
+        let stateCalls = 0
         let createCalls = 0
         const newPr: PullRequestInfo = {
           ...oldPr,
@@ -183,11 +182,13 @@ describe.sequential('Workflow-Routen: Fehlerpfade (gestubbt, Phase 2d Task 3 Fix
           url: 'https://forgejo.example.org/stub-owner/stub-repo/pulls/999',
         }
         const provider = unexpectedProvider({
+          // Closed from the third call on.
+          async getPullRequest() {
+            stateCalls += 1
+            return { ...oldPr, state: stateCalls < 3 ? 'open' : 'closed' }
+          },
           async listPullRequests() {
-            listCalls += 1
-            // Dritter Aufruf (im Loop) ist der erste, bei dem der Alt-PR
-            // tatsächlich aus der Liste verschwunden ist.
-            return listCalls < 3 ? [oldPr] : []
+            return stateCalls < 3 ? [oldPr] : []
           },
           async createPullRequest() {
             createCalls += 1
@@ -196,9 +197,9 @@ describe.sequential('Workflow-Routen: Fehlerpfade (gestubbt, Phase 2d Task 3 Fix
         })
         const clock = fakeClock()
 
-        await waitForPrClosed(provider, repo, branch, oldPr.number, { now: clock.now, sleep: clock.sleep })
+        await waitForPrClosed(provider, repo, oldPr.number, { now: clock.now, sleep: clock.sleep })
 
-        expect(listCalls).toBe(3)
+        expect(stateCalls).toBe(3)
         expect(clock.sleeps.length).toBe(2) // zwei Polls mit Backoff, bevor der PR verschwunden war
         expect(clock.sleeps).toEqual([250, 500])
 
@@ -221,6 +222,9 @@ describe.sequential('Workflow-Routen: Fehlerpfade (gestubbt, Phase 2d Task 3 Fix
             // Bleibt für IMMER offen — simuliert einen Provider, der das Budget sprengt.
             return [oldPr]
           },
+          async getPullRequest() {
+            return oldPr
+          },
         })
         const clock = fakeClock()
         const warnings: Array<{ obj: Record<string, unknown>; msg: string }> = []
@@ -231,7 +235,7 @@ describe.sequential('Workflow-Routen: Fehlerpfade (gestubbt, Phase 2d Task 3 Fix
         }
 
         await expect(
-          waitForPrClosed(provider, repo, branch, oldPr.number, { now: clock.now, sleep: clock.sleep, log }),
+          waitForPrClosed(provider, repo, oldPr.number, { now: clock.now, sleep: clock.sleep, log }),
         ).resolves.toBeUndefined()
 
         // Timeout-Zweig geloggt (Finding 2): PR-Nummer und Budget nachvollziehbar.
@@ -251,14 +255,14 @@ describe.sequential('Workflow-Routen: Fehlerpfade (gestubbt, Phase 2d Task 3 Fix
 
     it('ohne log-Param bleibt der Timeout-Zweig ein stilles No-Op (Logger-Injektion ist optional)', async () => {
       const provider = unexpectedProvider({
-        async listPullRequests() {
-          return [oldPr]
+        async getPullRequest() {
+          return oldPr
         },
       })
       const clock = fakeClock()
 
       await expect(
-        waitForPrClosed(provider, repo, branch, oldPr.number, { now: clock.now, sleep: clock.sleep }),
+        waitForPrClosed(provider, repo, oldPr.number, { now: clock.now, sleep: clock.sleep }),
       ).resolves.toBeUndefined()
     })
   })

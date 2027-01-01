@@ -11,7 +11,9 @@ import { pages } from '../db/schema.js'
 import type { SpaceAccess } from '../auth/permissions.js'
 import { draftMarkdownExceedsTokenLimit, sendTokenLimit } from '../auth/classification-gate.js'
 import type { SpaceConfig } from '../spaces/config.js'
+import { draftBranchName } from '../drafts/branch-name.js'
 import { createOrGetDraft, discardDraft, getDraft } from '../drafts/lifecycle.js'
+import { waitForPrClosed } from '../drafts/pr-closing.js'
 import { DraftConflictError, saveDraft } from '../drafts/save.js'
 import { classificationViolationInMarkdown, classificationViolationReply } from '../spaces/classification.js'
 import { loadMetadataSchema } from '../spaces/metadata-schema.js'
@@ -538,7 +540,15 @@ export function registerDraftsRoutes(app: FastifyInstance, deps: DraftsDeps): vo
         if (!ctx.ok) return reply.code(ctx.status).send(ctx.body)
 
         try {
+          const head = draftBranchName(ctx.row.id)
+          const reviews = await ctx.provider.listPullRequests(ctx.space.repoRef, { head, base: 'main', state: 'open' })
           await discardDraft({ db: deps.db }, ctx.provider, ctx.space.repoRef, ctx.row.id)
+          // The next review of the page must not find this one still open (#196).
+          for (const { number } of reviews) {
+            await waitForPrClosed(ctx.provider, ctx.space.repoRef, number, { log: req.log }).catch((err: unknown) =>
+              req.log.warn({ err, number }, 'discard: state of the closed review unknown'),
+            )
+          }
           return reply.code(204).send()
         } catch (err) {
           if (err instanceof NotFoundError) {
