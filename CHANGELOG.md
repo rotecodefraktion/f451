@@ -6,6 +6,20 @@ All notable changes to f451. The format follows
 to the HTTP API, the MCP tools, the page format or the configuration only come
 with a new major version.
 
+## [1.2.17] — 2027-01-01
+
+Fixes the page tree: large spaces and renaming in Safari. Updating is recommended for every
+installation. No breaking changes and no database migration when coming from
+1.2.16.
+
+### Fixed
+- Pages of a large space load again. The page tree carried a hidden list of all
+  pages for every page; with 2,000 pages a single view was 490 MB, took more
+  than 40 seconds and blocked the web server for everyone. It is now 5.5 MB and
+  0.6 seconds.
+- Renaming and moving a page from the page tree works in Safari. A click on a
+  button of the dialog got lost when the pointer moved by a few pixels.
+
 ## [1.2.16] — 2026-12-28
 
 Security patch, no new features. Updating is recommended for every
