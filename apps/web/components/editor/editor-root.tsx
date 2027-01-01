@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { checkEditorSupport, type EditorSupportReport, type SupportFinding } from '@f451/editor'
 import { joinFrontmatter, setFrontmatterMetadata, splitFrontmatter } from '@f451/markdown'
@@ -700,6 +700,10 @@ function EditorSession({
   // meldet das Ergebnis über `onSaveResult` zurück — überlebt der JS-Kontext den
   // Unload (bfcache-Restore/iOS-Backgrounding), heilt sich der sonst dauerhaft
   // in `saving` hängende Zustand dadurch selbst.
+  /** Set once the draft was discarded or the page deleted: leaving the editor
+   *  must not save then, that would bring the draft back. */
+  const draftGoneRef = useRef(false)
+
   /** "Save now with keepalive" — shared by the `pagehide`/`beforeunload` path
    *  and the `visibilitychange: hidden` path (f451#2). Saves only when
    *  `flushNow` says something is pending (never while a conflict is open).
@@ -709,6 +713,7 @@ function EditorSession({
    *  only, so it stays stable and does not tear down the unload effect. */
   const saveNowWithKeepalive = useCallback(
     () => {
+      if (draftGoneRef.current) return
       const shouldSave = autosaveRef.current.flushNow(Date.now())
       if (!shouldSave) return
       const read = readCurrentContentRef.current()
@@ -739,6 +744,32 @@ function EditorSession({
       releaseLock(pageId).catch(() => {})
     }
   }, [pageId, saveNowWithKeepalive])
+
+  // Leaving through a link of the app (tools, search, page tree): no document
+  // unload happens, so neither `pagehide` nor `beforeunload` fires and the text
+  // typed since the last autosave was lost. A layout effect, because its cleanup
+  // runs while the editor can still be read; on the cleanup of a normal effect
+  // the refs to it are already empty. The offline buffer is written first: if
+  // the save fails or conflicts, the next visit offers the text again.
+  useLayoutEffect(
+    () => () => {
+      if (draftGoneRef.current || unloadHandledRef.current) return
+      const { status } = autosaveRef.current.getStatus()
+      if (status === 'idle' || status === 'conflict') return
+      const read = readCurrentContentRef.current()
+      if (!read.ok) return
+      writeOfflineDraft(pageId, {
+        content: read.content,
+        baseSha: baseShaRef.current,
+        branch: draft.branch,
+        savedAt: new Date().toISOString(),
+      })
+      saveNowWithKeepalive()
+    },
+    // Only when the editor goes away; the values are read through refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pageId],
+  )
 
   // App switch / phone locked mid-draft (f451#2), all layouts. `hidden`: save
   // pending changes with keepalive and buffer them locally — the lock stays
@@ -830,7 +861,10 @@ function EditorSession({
   function handleDiscard() {
     setDiscardError(null)
     discardDraft(pageId)
-      .then(() => router.push(backHref))
+      .then(() => {
+        draftGoneRef.current = true
+        router.push(backHref)
+      })
       .catch(async (err) => {
         // 404: there is no draft any more (already discarded, released in
         // another tab, reset, or an interrupted create). Nothing to retry —
@@ -840,6 +874,7 @@ function EditorSession({
           const released = await fetch(`/api/pages/${encodeURIComponent(pageId)}`, { credentials: 'same-origin' })
             .then((res) => res.ok)
             .catch(() => false)
+          draftGoneRef.current = true
           router.push(released ? backHref : wikiSpaceHref(space))
           return
         }
@@ -892,6 +927,7 @@ function EditorSession({
           window.alert(lines.join('\n'))
           return
         }
+        draftGoneRef.current = true
         router.push(result.review ? wikiPageReviewHref(space, pageId) : wikiSpaceHref(space))
         router.refresh()
       })

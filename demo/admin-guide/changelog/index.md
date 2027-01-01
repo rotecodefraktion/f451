@@ -45,6 +45,12 @@ migration when coming from 1.6.1.
   a 500 after 30 seconds when they go through the web app.
 - The page tree no longer closes and opens again with every click on a page, and
   it keeps its scroll position. Pages change without reloading the whole document.
+- Leaving the editor through a link in the app, such as a tool in the side bar or
+  a search result, saves what was typed last. It was lost before if the automatic
+  save had not run yet.
+
+**Security**
+- `glob` updated to 15 (two advisories, moderate and low).
 
 ## 1.6.1 — 2027-01-01
 

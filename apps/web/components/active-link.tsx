@@ -2,8 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import type { AnchorHTMLAttributes, MouseEvent, ReactNode } from 'react'
-import { isPageEditPath } from '../lib/urls'
+import type { AnchorHTMLAttributes, ReactNode } from 'react'
 
 export interface ActiveLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'aria-current' | 'onClick'> {
   href: string
@@ -33,10 +32,6 @@ export interface ActiveLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorEle
  * position. With a full load the tree arrived closed and only opened after
  * hydration, which was visible in large spaces. `prefetch` is off because a
  * tree can show hundreds of links at once.
- *
- * Inside the editor it stays a full load: the editor saves pending changes on
- * `pagehide`, which a client-side change does not fire
- * (`components/editor/editor-root.tsx`).
  */
 export function ActiveLink({
   href,
@@ -50,17 +45,15 @@ export function ActiveLink({
   const active = pathname === href
   const classes = [className, active ? activeClassName : ''].filter(Boolean).join(' ')
 
-  const props = {
-    ...rest,
-    href,
-    className: classes || undefined,
-    'aria-current': active ? ('page' as const) : undefined,
-    onClick: stopClickPropagation ? (event: MouseEvent) => event.stopPropagation() : undefined,
-  }
-
-  if (isPageEditPath(pathname)) return <a {...props}>{children}</a>
   return (
-    <Link {...props} prefetch={false}>
+    <Link
+      {...rest}
+      href={href}
+      className={classes || undefined}
+      aria-current={active ? 'page' : undefined}
+      onClick={stopClickPropagation ? (event) => event.stopPropagation() : undefined}
+      prefetch={false}
+    >
       {children}
     </Link>
   )
