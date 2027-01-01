@@ -1,6 +1,6 @@
 # @f451/clipper
 
-Browser extension for Chrome, Edge (110 or later), Firefox (128 or later) and Safari on macOS. It hands the current
+Browser extension for Chrome, Edge (110 or later), Firefox (128 or later) and Safari on macOS 13 or later. It hands the current
 page, or the selected part of it, to the page `/clip` of your f451 (1.6 or later). There you choose
 space and parent page and create the draft with your normal session; the extension has no token and
 creates nothing itself.
