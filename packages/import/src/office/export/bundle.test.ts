@@ -71,6 +71,7 @@ describe('renderExportHtml', () => {
     expect(html).toContain('href="#p-start"')
     expect(html).toContain('Gone: Nowhere.')
     expect(html).not.toContain('broken-link')
+    expect(html).not.toContain('missing-page')
   })
 
   it('collects images per page under distinct names and links other attachments', () => {

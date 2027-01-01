@@ -994,6 +994,18 @@
   content: '⚠ ';
   font-size: 0.85em;
 }
+/* Link to a page that does not exist yet (pipeline: <span class="missing-page"
+   data-title="…">) — quiet, no error: muted, the dashed line tells it from text
+   without colour. `role="button"` is set by `components/page-body.tsx` for
+   people who can write; the focus ring is the global one. */
+.page-body .missing-page {
+  color: var(--color-text-muted);
+  text-decoration: underline dashed;
+  text-decoration-thickness: var(--rule-hair);
+}
+.page-body .missing-page[role='button'] {
+  cursor: pointer;
+}
 
 /* Listen */
 .page-body ul,

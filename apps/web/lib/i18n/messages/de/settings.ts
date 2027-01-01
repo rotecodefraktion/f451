@@ -490,6 +490,13 @@ Sind die Farben umgestellt, setzen Sie die Schwellen auf 4,5:1 für Lesetext, ku
     intro:
       'Nicht auflösbare Verweise und Beziehungen in diesem Space. Kaputte Verweise sind Daten, keine Fehler — diese Liste ist die Arbeitsvorlage zum Aufräumen.',
     allResolvable: 'Alle Verweise in diesem Space sind auflösbar.',
+    missingHeading: 'Noch nicht angelegt',
+    linkedFrom_one: 'verlinkt von {count} Seite',
+    linkedFrom_other: 'verlinkt von {count} Seiten',
+    more: 'und {count} weitere',
+    brokenHeading: 'Kaputte Verweise',
+    link: 'Verweis',
+    relation: 'Beziehung „{label}“',
   },
   apiTokens: {
     heading: 'Persönliche Zugriffs-Tokens',

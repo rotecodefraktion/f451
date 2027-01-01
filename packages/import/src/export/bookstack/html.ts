@@ -146,7 +146,7 @@ function transform(node: HNode, drawingIds: Map<string, number>): number {
       continue
     }
     broken += transform(child, drawingIds)
-    if (isElement(child, 'span') && classes(child).includes('broken-link')) {
+    if (isElement(child, 'span') && classes(child).some((c) => c === 'broken-link' || c === 'missing-page')) {
       out.push(...child.children)
       broken += 1
       continue

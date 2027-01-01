@@ -528,8 +528,8 @@ describe.sequential('Workflow-Routen: review/release/request-changes/draft-updat
     }, 30_000)
 
     it(
-      'interner Wikilink auf eine existierende Space-Seite löst im Diff auf (kein broken-link); ' +
-        'ein echter kaputter Link bleibt broken-link (Finding 2, Fix-Runde 1)',
+      'a wikilink to an existing page of the space resolves in the diff; ' +
+        'one to a page that does not exist is marked as missing-page (finding 2, fix round 1)',
       async () => {
         await seedPage('wf-review-link-target', 'Link Ziel', 'wf-review-link-target')
         const path = await seedPage('wf-review-link-source', 'Link Quelle', 'wf-review-link-source')
@@ -566,15 +566,13 @@ describe.sequential('Workflow-Routen: review/release/request-changes/draft-updat
           (b) => b.kind === 'added' && b.html.includes('wf-review-link-target'),
         )
         expect(addedBlock).toBeTruthy()
-        // Der gültige Wikilink löst auf — kein broken-link für DIESES Ziel.
+        // The valid wikilink resolves — no marker for THIS target.
         expect(addedBlock!.html).toContain('href="/wiki/workflow-routes-space/wf-review-link-target"')
-        expect(addedBlock!.html).not.toMatch(
-          /broken-link" title="Seite existiert nicht: wf-review-link-target"/,
-        )
-        // Der zweite, absichtlich kaputte Link bleibt im selben Block weiterhin
-        // als broken-link markiert (Resolver löst NICHT einfach alles auf).
-        expect(addedBlock!.html).toContain('broken-link')
-        expect(addedBlock!.html).toContain('Seite existiert nicht: nicht-vorhanden')
+        expect(addedBlock!.html).not.toContain('data-title="wf-review-link-target"')
+        // The second link, in the same block, stays unresolved (the resolver does
+        // not simply resolve everything).
+        expect(addedBlock!.html).toContain('missing-page')
+        expect(addedBlock!.html).toContain('data-title="nicht-vorhanden"')
       },
       20_000,
     )

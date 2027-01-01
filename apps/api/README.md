@@ -957,7 +957,7 @@ comment in `packages/markdown/src/diff.ts` for details):
   round 1) (space-wide `LinkResolver` from the DB index, see above) —
   wikilinks/relative links to existing space pages (main **or** draft-only)
   resolve in the diff; only targets that really do not exist still appear as
-  `broken-link`.
+  `missing-page` or `broken-link`.
 - No syntax highlighting in the code block diff, no "moved" detection at block
   level (YAGNI, plan Global Constraints).
 

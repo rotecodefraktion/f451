@@ -13,6 +13,7 @@ import { getBookmarks, type PageRef } from '../../../../lib/bookmarks'
 import { getT } from '../../../../lib/i18n/server.js'
 import { importAvailable, parseImportOffer } from '../../../../lib/import-job'
 import { getMe } from '../../../../lib/session'
+import { getSpaces, type SpaceSummary } from '../../../../lib/spaces'
 import {
   apiImportInstancesPath,
   apiSpaceTreePath,
@@ -27,13 +28,6 @@ import {
   wikiTemplatesHref,
 } from '../../../../lib/urls'
 import { Shell, type TreeChrome } from '../../../shell'
-
-interface SpaceSummary {
-  id: string
-  name: string
-  defaultLang: string
-  canWrite?: boolean
-}
 
 /** Werkzeug-Icons (Redesign Phase 2, Handoff „Sidebar" — 1:1 aus
  *  `f451 Knowledge Base.dc.html`), im selben `.nav a svg`-Vokabular wie die
@@ -196,7 +190,7 @@ export default async function SpaceLayout({ children, params }: SpaceLayoutProps
   let bookmarks: PageRef[] | null
   try {
     ;[spaces, tree, showImport, bookmarks] = await Promise.all([
-      apiFetch<SpaceSummary[]>('/api/spaces?canWrite=true', { cookie: cookieHeader }),
+      getSpaces(cookieHeader),
       apiFetch<TreeNodeData[]>(apiSpaceTreePath(spaceId), { cookie: cookieHeader }),
       // Fail-soft (#128, #90): the import tool only shows when the API offers
       // a source (BookStack allow-list or file import); any error hides the link.

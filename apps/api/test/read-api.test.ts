@@ -146,7 +146,7 @@ describe.sequential('Lese-API: Tree, Page, Raw, Suche', () => {
       expect(body.path).toBe('index.md')
       expect(body.title).toBe('Startseite')
       expect(body.html).toContain('/wiki/betrieb/deployment')
-      expect(body.html).toContain('broken-link')
+      expect(body.html).toContain('data-title="gibt-es-nicht"')
       expect(body.tags).toEqual(['start'])
       expect(body.archived).toBe(false)
       expect(body.brokenLinks).toEqual(['gibt-es-nicht'])
