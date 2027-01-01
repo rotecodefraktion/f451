@@ -42,6 +42,8 @@ export const clip: Messages['clip'] = {
   spacesUnavailable: 'The spaces can be chosen after signing in or trying again.',
   noSpaces: 'You have no write permission in any space.',
   treeFailed: 'The pages of this space could not be loaded; only the space root can be chosen.',
+  presetGone:
+    'The target set in the extension no longer exists, or you may not write there. Please check space and parent page.',
   create: 'Create draft',
   creating: 'Uploading …',
   done: 'The draft has been created and waits in review for release.',

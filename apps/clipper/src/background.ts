@@ -5,7 +5,7 @@ import { fetchImage } from './fetch-image.js'
 import { handOver } from './hand-over.js'
 import { loadImages, MAX_IMAGE_BYTES, type ImageResult } from './images.js'
 import { NOTICES, type Notice } from './messages.js'
-import { mayLoadAllImages, storedAddress } from './settings.js'
+import { mayLoadAllImages, storedAddress, storedPreset } from './settings.js'
 
 const MENU_ID = 'clip-selection'
 const IMAGE_TIMEOUT_MS = 15_000
@@ -95,7 +95,8 @@ async function clipTab(tab: chrome.tabs.Tab, tabId: number, frameId: number): Pr
     const [injection] = await chrome.scripting.executeScript({
       target: { tabId: opened.id },
       func: handOver,
-      args: [clip, f451],
+      // `null`, because `undefined` is no valid argument here.
+      args: [clip, f451, (await storedPreset()) ?? null],
     })
     return injection?.result ? undefined : 'handOver'
   } catch (error) {

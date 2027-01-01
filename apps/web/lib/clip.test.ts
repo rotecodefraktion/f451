@@ -48,6 +48,12 @@ const NINE_MB = 9 * MB
 const page = { title: 'A page', url: 'https://example.org/a', html: '<p>Text</p>', sourceLabel: 'Source', clippedOn: 'clipped on May 1' }
 
 describe('readClipMessage', () => {
+  it('reads the target set in the extension and ignores a malformed one', () => {
+    const preset = { space: 'notes', parentId: 'p-1' }
+    expect(readClipMessage(message({}, { preset }))).toMatchObject({ ok: true, preset })
+    expect(readClipMessage(message({}, { preset: { space: 'notes', parentId: 1 } }))).toMatchObject({ ok: true, preset: null })
+  })
+
   it('reads a clip', () => {
     expect(readClipMessage(message({ omitted: [{ url: 'https://x/y.png', reason: 'size' }] }))).toEqual({
       ok: true,
@@ -58,6 +64,7 @@ describe('readClipMessage', () => {
         images: [{ name: 'image-1.png', data: PNG }],
         omitted: [{ url: 'https://x/y.png', reason: 'size' }],
       },
+      preset: null,
     })
   })
 

@@ -8,6 +8,12 @@ with a new major version.
 
 ## [Unreleased]
 
+## [1.6.2] — 2027-01-01
+
+Links to missing pages are no longer errors, pages are found by their aliases,
+and the web clipper can replace a page. No breaking changes and no database
+migration when coming from 1.6.1.
+
 **Operators, after upgrading:** run `POST /admin/reindex` once (#205, #206).
 
 ### Added
@@ -20,7 +26,9 @@ with a new major version.
 - Web clipper: a clip can replace an existing page (#202). If there is already a
   page with this title, "Take over as new version" makes the clip a draft of that
   page and puts it to review. Title, tags, address and history stay.
-- The web clipper runs in Safari on macOS (#199), as an app that contains the
+- Web clipper: the settings take a default space and parent page. Both are
+  preselected when you clip a page and can still be changed there.
+- The web clipper runs in Safari on macOS 13 or later (#199), as an app that contains the
   extension. The release builds, signs and notarises it once the Apple
   certificate is set up; see `apps/clipper/README.md`.
 
@@ -29,6 +37,14 @@ with a new major version.
   They kept their old state in the reading view until the next full reindex.
 - Long requests such as `POST /admin/reindex` of a large space no longer end with
   a 500 after 30 seconds when they go through the web app.
+- The page tree no longer closes and opens again with every click on a page, and
+  it keeps its scroll position. Pages change without reloading the whole document.
+- Leaving the editor through a link in the app, such as a tool in the side bar or
+  a search result, saves what was typed last. It was lost before if the automatic
+  save had not run yet.
+
+### Security
+- `glob` updated to 15 (two advisories, moderate and low).
 
 ## [1.6.1] — 2027-01-01
 

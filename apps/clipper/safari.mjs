@@ -15,6 +15,8 @@ import { join, resolve } from 'node:path'
 
 const NAME = 'f451 Clipper'
 const BUNDLE_ID = 'de.rotecodefraktion.f451-clipper'
+// Came with Safari 16. Left alone, the app would need the macOS of the Xcode that builds it.
+const MIN_MACOS = '13.0'
 const EXTENSION = resolve('dist/safari')
 const WORK = resolve('dist/safari-app')
 
@@ -75,6 +77,7 @@ run(
   'xcodebuild', '-quiet', '-project', project, '-scheme', NAME, '-configuration', 'Release',
   '-destination', 'generic/platform=macOS', '-derivedDataPath', join(WORK, 'build'),
   `MARKETING_VERSION=${version}`, `CURRENT_PROJECT_VERSION=${version}`,
+  `MACOSX_DEPLOYMENT_TARGET=${MIN_MACOS}`,
   'ARCHS=arm64 x86_64', 'ONLY_ACTIVE_ARCH=NO', 'CODE_SIGN_STYLE=Manual',
   // Xcode's own entitlements include the one for debuggers, which notarisation
   // refuses. Without any, the sandbox is missing, which Safari refuses.
