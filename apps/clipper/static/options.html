@@ -20,6 +20,22 @@
         <p id="address-status" role="status"></p>
       </form>
 
+      <section id="preset" hidden>
+        <h2 data-i18n="presetTitle"></h2>
+        <p class="hint" data-i18n="presetHint"></p>
+        <div id="preset-fields" hidden>
+          <label for="space" data-i18n="presetSpace"></label>
+          <select id="space"></select>
+          <label for="parent" data-i18n="presetParent"></label>
+          <select id="parent" disabled></select>
+        </div>
+        <p id="preset-status" role="status"></p>
+        <p id="preset-retry" hidden>
+          <a id="preset-open" target="_blank" rel="noopener" data-i18n="presetOpen"></a>
+          <button id="preset-reload" type="button" data-i18n="presetReload"></button>
+        </p>
+      </section>
+
       <section>
         <h2 data-i18n="imagesTitle"></h2>
         <p class="hint" data-i18n="imagesHint"></p>

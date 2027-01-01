@@ -47,7 +47,15 @@ export interface Clip {
   omitted: { url: string; reason: OmitReason }[]
 }
 
-export type ClipMessage = { ok: true; clip: Clip } | { ok: false; reason: 'shape' | 'size' }
+/** Target chosen in the extension's settings. Only selects it in the form; whether
+ *  the user may write there is for the API to decide. */
+export interface ClipPreset {
+  space: string
+  /** Empty: top level of the space. */
+  parentId: string
+}
+
+export type ClipMessage = { ok: true; clip: Clip; preset: ClipPreset | null } | { ok: false; reason: 'shape' | 'size' }
 
 function isRecord(x: unknown): x is Record<string, unknown> {
   return typeof x === 'object' && x !== null && !Array.isArray(x)
@@ -65,6 +73,12 @@ function httpUrl(raw: unknown): URL | null {
   } catch {
     return null
   }
+}
+
+/** Extensions before 1.6.2 send none. */
+function readPreset(raw: unknown): ClipPreset | null {
+  if (!isRecord(raw) || typeof raw.space !== 'string' || typeof raw.parentId !== 'string') return null
+  return { space: raw.space, parentId: raw.parentId }
 }
 
 /** Decoded size of a base64 string; null if it is not base64. */
@@ -122,7 +136,11 @@ export function readClipMessage(data: unknown): ClipMessage | null {
   }
   if (total > MAX_CLIP_BYTES) return size
 
-  return { ok: true, clip: { title: collapse(raw.title) || url.hostname, url: url.href, html: raw.html, images, omitted } }
+  return {
+    ok: true,
+    clip: { title: collapse(raw.title) || url.hostname, url: url.href, html: raw.html, images, omitted },
+    preset: readPreset(data.preset),
+  }
 }
 
 /** Whether two messages carry the same clip: the extension repeats its message

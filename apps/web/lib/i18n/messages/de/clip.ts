@@ -44,6 +44,8 @@ export const clip = {
   spacesUnavailable: 'Die Spaces stehen erst nach der Anmeldung oder einem erneuten Versuch zur Auswahl.',
   noSpaces: 'Du hast in keinem Space Schreibrecht.',
   treeFailed: 'Die Seiten dieses Space konnten nicht geladen werden; zur Wahl steht nur die Wurzel.',
+  presetGone:
+    'Das in der Erweiterung eingestellte Ziel gibt es nicht mehr, oder du hast dort kein Schreibrecht. Bitte prüfe Space und übergeordnete Seite.',
   create: 'Entwurf anlegen',
   creating: 'Wird hochgeladen …',
   done: 'Der Entwurf ist angelegt und wartet im Review auf Freigabe.',

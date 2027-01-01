@@ -26,6 +26,8 @@ migration when coming from 1.6.1.
 - Web clipper: a clip can replace an existing page (#202). If there is already a
   page with this title, "Take over as new version" makes the clip a draft of that
   page and puts it to review. Title, tags, address and history stay.
+- Web clipper: the settings take a default space and parent page. Both are
+  preselected when you clip a page and can still be changed there.
 - The web clipper runs in Safari on macOS 13 or later (#199), as an app that contains the
   extension. The release builds, signs and notarises it once the Apple
   certificate is set up; see `apps/clipper/README.md`.
