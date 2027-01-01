@@ -21,6 +21,7 @@ import {
   readClipMessage,
   sameClip,
   type Clip,
+  type ClipPreset,
 } from '../lib/clip'
 import { useT } from '../lib/i18n/provider'
 import {
@@ -31,6 +32,7 @@ import {
   startErrorKey,
   type PanelState,
 } from '../lib/import-job'
+import { flattenTree } from '../lib/page-picker'
 import { apiImportInstancesPath, apiSpaceFileImportPath, apiSpaceTreePath } from '../lib/urls'
 import { FormSection, OptionSelect } from './form-parts'
 import { JobProgress, JobReport } from './job-view'
@@ -41,6 +43,7 @@ import { useJobPoll } from './use-job-poll'
 interface ReceivedClip {
   id: number
   clip: Clip
+  preset: ClipPreset | null
   text: string
   receivedAt: Date
 }
@@ -110,9 +113,9 @@ export function ClipPanel() {
         setRefused(message.reason)
         return
       }
-      const { clip } = message
+      const { clip, preset } = message
       setRefused(null)
-      const received = { id: ++lastId.current, clip, text: plainTextStart(clip.html), receivedAt: new Date() }
+      const received = { id: ++lastId.current, clip, preset, text: plainTextStart(clip.html), receivedAt: new Date() }
       setClips((prev) => (prev[0] && sameClip(prev[0].clip, clip) ? prev : [received, ...prev]))
     }
     window.addEventListener('message', onMessage)
@@ -173,22 +176,28 @@ function ClipItem({ received, target, onSignedOut }: ClipItemProps) {
   const { t, locale } = useT()
   const uid = useId()
   const id = (name: string) => `${uid}-${name}`
-  const { clip, text, receivedAt } = received
+  const { clip, preset, text, receivedAt } = received
 
   const [panel, setPanel] = useState<PanelState>({ kind: 'form' })
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [title, setTitle] = useState(clip.title)
-  const [chosenSpace, setChosenSpace] = useState('')
+  const [chosenSpace, setChosenSpace] = useState(preset?.space ?? '')
   // Tree and parent carry their space: a late answer or an earlier choice
   // never applies to another space.
   const [tree, setTree] = useState<{ space: string; nodes: TreeNodeData[] | null } | null>(null)
-  const [parent, setParent] = useState({ space: '', id: '' })
+  const [parent, setParent] = useState({ space: preset?.space ?? '', id: preset?.parentId ?? '' })
 
   const spaces = target.kind === 'ready' ? target.spaces : []
   const space = spaces.some((s) => s.id === chosenSpace) ? chosenSpace : (spaces[0]?.id ?? '')
-  const parentId = parent.space === space ? parent.id : ''
-  const nodes = tree?.space === space ? tree.nodes : []
+  const treeLoading = tree?.space !== space
+  const nodes = treeLoading ? [] : tree.nodes
+  const chosenParent = parent.space === space ? parent.id : ''
+  // The extension may name a page that is gone by now.
+  const parentGone =
+    chosenParent !== '' && !treeLoading && !flattenTree(nodes ?? []).some((page) => page.id === chosenParent)
+  const parentId = parentGone ? '' : chosenParent
+  const presetGone = (parentGone && nodes !== null) || (spaces.length > 0 && chosenSpace !== '' && space !== chosenSpace)
 
   useEffect(() => {
     if (!space) return
@@ -420,6 +429,7 @@ function ClipItem({ received, target, onSignedOut }: ClipItemProps) {
                   emptyLabel={t('import.parentIdEmpty')}
                 />
                 {nodes === null && <span className="hint">{t('clip.treeFailed')}</span>}
+                {presetGone && <span className="hint">{t('clip.presetGone')}</span>}
               </div>
             </>
           ) : (
@@ -439,7 +449,7 @@ function ClipItem({ received, target, onSignedOut }: ClipItemProps) {
           </div>
         )}
         <div className="import-actions">
-          <button type="submit" className="btn primary" disabled={starting || !space}>
+          <button type="submit" className="btn primary" disabled={starting || !space || (chosenParent !== '' && treeLoading)}>
             {starting ? t('clip.creating') : t('clip.create')}
           </button>
         </div>

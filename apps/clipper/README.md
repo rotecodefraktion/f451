@@ -65,6 +65,8 @@ everyone is signed and notarised by `release.yml` on a version tag. That takes, 
 
 ## Use
 
+- In the settings choose a default space and parent page (f451 1.6.2 or later). They are preselected on
+  the page `/clip`, where you can still change them.
 - Click the icon: clips the selection, or the article if nothing is selected.
 - Context menu on a selection: "Clip selection to f451".
 - On a YouTube video the icon clips the player, channel, date, length and description, with links to
@@ -94,7 +96,9 @@ Browser pages, extension stores, PDF files and local files cannot be clipped; a 
   host with your session there, from other hosts without cookies.
 - On a YouTube video the extension requests the video's page once more from YouTube, with your session
   there, and reads the description from it.
-- No statistics, no other servers. The address of your f451 stays in the browser's local storage.
+- The settings ask your f451, with your session there, for the spaces you may write to and their pages.
+- No statistics, no other servers. The address of your f451 and the default target stay in the browser's
+  local storage.
 
 ## Code
 
