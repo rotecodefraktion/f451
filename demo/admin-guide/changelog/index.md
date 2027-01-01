@@ -16,7 +16,11 @@ what to do after an upgrade; how to upgrade is described in
 > This page is generated from [CHANGELOG.md](https://github.com/rotecodefraktion/f451/blob/main/CHANGELOG.md)
 > in the f451 repository. Changes belong there.
 
-## Unreleased
+## 1.6.1 — 2027-01-01
+
+Fixes the page tree: large spaces and renaming in Safari. Updating is
+recommended for every installation. No breaking changes and no database
+migration when coming from 1.6.0.
 
 **Fixed**
 - Pages of a large space load again. The page tree carried a hidden list of all
@@ -69,6 +73,20 @@ changes to the HTTP API, the MCP tools, the page format or the configuration.
 **Fixed**
 - The search index held `&` and `<` as `&#x26;` and `&#x3C;`, so "AT&T" was not
   found as written.
+
+## 1.5.2 — 2027-01-01
+
+Fixes the page tree: large spaces and renaming in Safari. Updating is recommended for every
+installation. No breaking changes and no database migration when coming from
+1.5.1.
+
+**Fixed**
+- Pages of a large space load again. The page tree carried a hidden list of all
+  pages for every page; with 2,000 pages a single view was 490 MB, took more
+  than 40 seconds and blocked the web server for everyone. It is now 5.5 MB and
+  0.6 seconds.
+- Renaming and moving a page from the page tree works in Safari. A click on a
+  button of the dialog got lost when the pointer moved by a few pixels.
 
 ## 1.5.1 — 2026-12-28
 
@@ -123,6 +141,20 @@ HTTP API, the MCP tools, the page format or the configuration.
   The graph in the info panel looks the same, shows one or two steps and opens
   the large one at that page. Both graph endpoints return `folders`
   additionally. New theme tokens `--graph-1` to `--graph-6`.
+
+## 1.4.2 — 2027-01-01
+
+Fixes the page tree: large spaces and renaming in Safari. Updating is recommended for every
+installation. No breaking changes and no database migration when coming from
+1.4.1.
+
+**Fixed**
+- Pages of a large space load again. The page tree carried a hidden list of all
+  pages for every page; with 2,000 pages a single view was 490 MB, took more
+  than 40 seconds and blocked the web server for everyone. It is now 5.5 MB and
+  0.6 seconds.
+- Renaming and moving a page from the page tree works in Safari. A click on a
+  button of the dialog got lost when the pointer moved by a few pixels.
 
 ## 1.4.1 — 2026-12-28
 
@@ -212,6 +244,20 @@ when coming from 1.3.x.
   BookStack or a file answered "not known" for them.
 - A wikilink with an alias inside a table cell is written `[[id\|text]]`, so
   the pipe no longer splits the cell.
+
+## 1.3.3 — 2027-01-01
+
+Fixes the page tree: large spaces and renaming in Safari. Updating is recommended for every
+installation. No breaking changes and no database migration when coming from
+1.3.2.
+
+**Fixed**
+- Pages of a large space load again. The page tree carried a hidden list of all
+  pages for every page; with 2,000 pages a single view was 490 MB, took more
+  than 40 seconds and blocked the web server for everyone. It is now 5.5 MB and
+  0.6 seconds.
+- Renaming and moving a page from the page tree works in Safari. A click on a
+  button of the dialog got lost when the pointer moved by a few pixels.
 
 ## 1.3.2 — 2026-12-28
 
@@ -335,6 +381,20 @@ configuration beyond the new optional `F451_IMPORT_BOOKSTACK_URLS`.
   hides a tag (`<<b>script>`) can no longer reach the Markdown as HTML; base
   URLs are trimmed without a backtracking regular expression (CodeQL, [#160](https://github.com/rotecodefraktion/f451/issues/160),
   [#161](https://github.com/rotecodefraktion/f451/issues/161)).
+
+## 1.2.17 — 2027-01-01
+
+Fixes the page tree: large spaces and renaming in Safari. Updating is recommended for every
+installation. No breaking changes and no database migration when coming from
+1.2.16.
+
+**Fixed**
+- Pages of a large space load again. The page tree carried a hidden list of all
+  pages for every page; with 2,000 pages a single view was 490 MB, took more
+  than 40 seconds and blocked the web server for everyone. It is now 5.5 MB and
+  0.6 seconds.
+- Renaming and moving a page from the page tree works in Safari. A click on a
+  button of the dialog got lost when the pointer moved by a few pixels.
 
 ## 1.2.16 — 2026-12-28
 
@@ -597,6 +657,23 @@ the appearance is unchanged.
   `/api/theme/resolved`, `/api/theme/scopes`, `/api/theme/editor`,
   `/api/theme/contrast`, the template library routes and the brand routes.
 
+## 1.1.2 — 2027-01-01
+
+Fixes the page tree: large spaces and renaming in Safari. Updating is recommended for every
+installation. No breaking changes and no database migration when coming from
+1.1.1.
+
+This line does not contain the security fixes of 1.2.13 and later. If you can,
+update to 1.2.17 or a newer line instead.
+
+**Fixed**
+- Pages of a large space load again. The page tree carried a hidden list of all
+  pages for every page; with 2,000 pages a single view was 490 MB, took more
+  than 40 seconds and blocked the web server for everyone. It is now 5.5 MB and
+  0.6 seconds.
+- Renaming and moving a page from the page tree works in Safari. A click on a
+  button of the dialog got lost when the pointer moved by a few pixels.
+
 ## 1.1.1 — 2026-10-02
 
 No breaking changes. `implicitVersion` and `implicit` are new optional API fields.
@@ -637,6 +714,23 @@ No breaking changes. Spaces without a `classification:` block behave as before.
 **Fixed**
 
 - Version and release entries in the page header now look like links.
+
+## 1.0.1 — 2027-01-01
+
+Fixes the page tree: large spaces and renaming in Safari. Updating is recommended for every
+installation. No breaking changes and no database migration when coming from
+1.0.0.
+
+This line does not contain the security fixes of 1.2.13 and later. If you can,
+update to 1.2.17 or a newer line instead.
+
+**Fixed**
+- Pages of a large space load again. The page tree carried a hidden list of all
+  pages for every page; with 2,000 pages a single view was 490 MB, took more
+  than 40 seconds and blocked the web server for everyone. It is now 5.5 MB and
+  0.6 seconds.
+- Renaming and moving a page from the page tree works in Safari. A click on a
+  button of the dialog got lost when the pointer moved by a few pixels.
 
 ## 1.0.0 — 2026-09-30
 
