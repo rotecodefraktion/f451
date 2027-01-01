@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { SessionExpiredError, movePage, type MovePageResult } from '../lib/editor/client-api'
 import { apiErrorText } from '../lib/i18n/api-error-text.js'
@@ -112,7 +113,7 @@ export function TreeNodeActions({ space, node, allNodes }: TreeNodeActionsProps)
   const router = useRouter()
   const [openDialog, setOpenDialog] = useState<'rename' | 'move' | null>(null)
   const [title, setTitle] = useState(node.title)
-  const [parentChoice, setParentChoice] = useState<string>(() => currentParentValue(node, allNodes))
+  const [parentChoice, setParentChoice] = useState<string>(ROOT_OPTION_VALUE)
   const [state, setState] = useState<SubmitState>({ status: 'idle' })
   const renameDialogRef = useRef<HTMLDialogElement>(null)
   const moveDialogRef = useRef<HTMLDialogElement>(null)
@@ -130,14 +131,11 @@ export function TreeNodeActions({ space, node, allNodes }: TreeNodeActionsProps)
     dialog?.close()
     setOpenDialog(null)
     setTitle(node.title)
-    setParentChoice(currentParentValue(node, allNodes))
     setState({ status: 'idle' })
   }
 
-  function onBackdropClick(dialog: HTMLDialogElement | null) {
-    return (event: React.MouseEvent<HTMLDialogElement>) => {
-      if (event.target === dialog) closeAndReset(dialog)
-    }
+  function onBackdropClick(event: React.MouseEvent<HTMLDialogElement>) {
+    if (event.target === event.currentTarget) closeAndReset(event.currentTarget)
   }
 
   async function submitMove(input: { title?: string; parentId?: string | null }) {
@@ -175,7 +173,8 @@ export function TreeNodeActions({ space, node, allNodes }: TreeNodeActionsProps)
   async function onRenameSubmit(event: React.FormEvent) {
     event.preventDefault()
     const trimmed = title.trim()
-    if (trimmed.length === 0 || trimmed === node.title) return
+    if (trimmed.length === 0) return
+    if (trimmed === node.title) return closeAndReset(renameDialogRef.current)
     await submitMove({ title: trimmed })
   }
 
@@ -221,7 +220,7 @@ export function TreeNodeActions({ space, node, allNodes }: TreeNodeActionsProps)
   // Ziel-Parent-Auswahl im Verschieben-Dialog schließt den Knoten selbst aus
   // (keine Selbst-Elternschaft) — jede weitere Zyklus-Prüfung (Verschieben in
   // den eigenen Unterbaum) übernimmt der Server (400, s. Modul-Kommentar).
-  const parentOptions = allNodes.filter((n) => n.id !== node.id)
+  const parentOptions = openDialog === 'move' ? allNodes.filter((n) => n.id !== node.id) : []
 
   return (
     <span className="node-actions">
@@ -246,84 +245,97 @@ export function TreeNodeActions({ space, node, allNodes }: TreeNodeActionsProps)
         onClick={(event) => {
           event.preventDefault()
           event.stopPropagation()
+          setParentChoice(currentParentValue(node, allNodes))
           setOpenDialog('move')
         }}
       >
         {MOVE_ICON}
       </button>
 
-      <dialog
-        ref={renameDialogRef}
-        className="newpage-dialog"
-        aria-label={t('actions.rename.dialogAriaLabel')}
-        onClick={onBackdropClick(renameDialogRef.current)}
-        onClose={() => closeAndReset(renameDialogRef.current)}
-      >
-        <div className="dialog-head">
-          <h2>{t('actions.rename.heading', { title: node.title })}</h2>
-        </div>
-        <form onSubmit={onRenameSubmit}>
-          <div className="newpage-body">
-            <label>
-              {t('actions.rename.fieldLabel')}
-              <input
-                ref={openDialog === 'rename' ? titleInputRef : undefined}
-                type="text"
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                required
-                autoComplete="off"
-              />
-            </label>
-            {statusMessage}
+      {/* Only while open: this component exists once per page of the space, and
+          the move dialog lists every page, so closed dialogs would make the
+          document grow with the square of the number of pages.
+          They hang on the body, not in the tree: an entry is draggable, and
+          Safari turns a click that moves by a few pixels into a drag, even in
+          a dialog. */}
+      {openDialog === 'rename' && createPortal(
+        <dialog
+          ref={renameDialogRef}
+          className="newpage-dialog"
+          aria-label={t('actions.rename.dialogAriaLabel')}
+          onClick={onBackdropClick}
+          onClose={() => closeAndReset(renameDialogRef.current)}
+        >
+          <div className="dialog-head">
+            <h2>{t('actions.rename.heading', { title: node.title })}</h2>
           </div>
-          <div className="dialog-actions">
-            <button type="button" className="btn" onClick={() => closeAndReset(renameDialogRef.current)}>
-              {t('actions.cancel')}
-            </button>
-            <button type="submit" className="btn primary" disabled={state.status === 'submitting'}>
-              {t('actions.rename.submit')}
-            </button>
-          </div>
-        </form>
-      </dialog>
+          <form onSubmit={onRenameSubmit}>
+            <div className="newpage-body">
+              <label>
+                {t('actions.rename.fieldLabel')}
+                <input
+                  ref={openDialog === 'rename' ? titleInputRef : undefined}
+                  type="text"
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  required
+                  autoComplete="off"
+                />
+              </label>
+              {statusMessage}
+            </div>
+            <div className="dialog-actions">
+              <button type="button" className="btn" onClick={() => closeAndReset(renameDialogRef.current)}>
+                {t('actions.cancel')}
+              </button>
+              <button type="submit" className="btn primary" disabled={state.status === 'submitting'}>
+                {t('actions.rename.submit')}
+              </button>
+            </div>
+          </form>
+        </dialog>,
+        document.body,
+      )}
 
-      <dialog
-        ref={moveDialogRef}
-        className="newpage-dialog"
-        aria-label={t('actions.move.dialogAriaLabel')}
-        onClick={onBackdropClick(moveDialogRef.current)}
-        onClose={() => closeAndReset(moveDialogRef.current)}
-      >
-        <div className="dialog-head">
-          <h2>{t('actions.move.heading', { title: node.title })}</h2>
-        </div>
-        <form onSubmit={onMoveSubmit}>
-          <div className="newpage-body">
-            <label>
-              {t('actions.move.fieldLabel')}
-              <select value={parentChoice} onChange={(event) => setParentChoice(event.target.value)}>
-                <option value={ROOT_OPTION_VALUE}>{t('actions.move.rootOption')}</option>
-                {parentOptions.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {'  '.repeat(option.depth)}
-                    {option.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {statusMessage}
+      {openDialog === 'move' && createPortal(
+        <dialog
+          ref={moveDialogRef}
+          className="newpage-dialog"
+          aria-label={t('actions.move.dialogAriaLabel')}
+          onClick={onBackdropClick}
+          onClose={() => closeAndReset(moveDialogRef.current)}
+        >
+          <div className="dialog-head">
+            <h2>{t('actions.move.heading', { title: node.title })}</h2>
           </div>
-          <div className="dialog-actions">
-            <button type="button" className="btn" onClick={() => closeAndReset(moveDialogRef.current)}>
-              {t('actions.cancel')}
-            </button>
-            <button type="submit" className="btn primary" disabled={state.status === 'submitting'}>
-              {t('actions.move.submit')}
-            </button>
-          </div>
-        </form>
-      </dialog>
+          <form onSubmit={onMoveSubmit}>
+            <div className="newpage-body">
+              <label>
+                {t('actions.move.fieldLabel')}
+                <select value={parentChoice} onChange={(event) => setParentChoice(event.target.value)}>
+                  <option value={ROOT_OPTION_VALUE}>{t('actions.move.rootOption')}</option>
+                  {parentOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {'  '.repeat(option.depth)}
+                      {option.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {statusMessage}
+            </div>
+            <div className="dialog-actions">
+              <button type="button" className="btn" onClick={() => closeAndReset(moveDialogRef.current)}>
+                {t('actions.cancel')}
+              </button>
+              <button type="submit" className="btn primary" disabled={state.status === 'submitting'}>
+                {t('actions.move.submit')}
+              </button>
+            </div>
+          </form>
+        </dialog>,
+        document.body,
+      )}
     </span>
   )
 }
