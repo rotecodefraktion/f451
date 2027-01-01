@@ -3,17 +3,10 @@ import { wikiPageHref } from './urls.js'
 /**
  * Aufklappzustand des Seitenbaums (`components/tree.tsx`).
  *
- * Bis hierher hatte der Baum GAR KEINEN Zustand: jeder Knoten mit Kindern
- * wurde als `<details open>` gerendert. Weil die Baum-Links gewöhnliche
- * `<a href>` sind (voller Seitenaufbau, s. `components/active-link.tsx`),
- * kam bei JEDEM Seitenwechsel frisches Server-HTML — und damit wieder
- * „alles offen". Der vom Nutzer zugeklappte Ast ging dabei verloren.
- *
- * Dieses Modul hält die reine Logik dahinter (Speicherformat, Vorfahren der
- * aktuellen Seite, Zusammenführen); der Zustand selbst lebt in der
- * Client-Insel `components/tree-expansion.tsx` und wird — wie der
- * Leisten-Zustand der Schale (`app/pane-edges.tsx`) — in `localStorage`
- * fortgeschrieben, damit er Seitenwechsel UND Neuladen übersteht.
+ * This module holds the pure logic (storage format, ancestors of the current
+ * page, merging); the state itself lives in the client island
+ * `components/tree-expansion.tsx` and is kept in `localStorage`, like the state
+ * of the side panes (`app/pane-edges.tsx`), so that it survives a reload.
  */
 
 /** Knoten mit Kindern (strukturell kompatibel zu `TreeNodeData`). */

@@ -43,6 +43,8 @@ migration when coming from 1.6.1.
   They kept their old state in the reading view until the next full reindex.
 - Long requests such as `POST /admin/reindex` of a large space no longer end with
   a 500 after 30 seconds when they go through the web app.
+- The page tree no longer closes and opens again with every click on a page, and
+  it keeps its scroll position. Pages change without reloading the whole document.
 
 ## 1.6.1 — 2027-01-01
 

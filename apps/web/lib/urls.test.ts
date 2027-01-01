@@ -18,6 +18,7 @@ import {
   apiSpaceMetadataSchemaPath,
   apiSpaceTreePath,
   decodeRouteParam,
+  isPageEditPath,
   mediaHref,
   parseWikiPageHref,
   wikiGraphHref,
@@ -98,6 +99,19 @@ describe('apiSpaceTreePath', () => {
 
   it('kodiert Slashes in der Space-Id', () => {
     expect(apiSpaceTreePath('demo/sub')).toBe('/api/spaces/demo%2Fsub/tree')
+  })
+})
+
+describe('isPageEditPath', () => {
+  it('matches the editor of a page, also with an encoded id', () => {
+    expect(isPageEditPath(wikiPageEditHref('demo', 'p-overview'))).toBe(true)
+    expect(isPageEditPath(wikiPageEditHref('demo', 'path:a/b.md'))).toBe(true)
+  })
+
+  it('does not match a page whose id is "edit", other views or no path', () => {
+    expect(isPageEditPath(wikiPageHref('demo', 'edit'))).toBe(false)
+    expect(isPageEditPath(wikiPageReviewHref('demo', 'p-overview'))).toBe(false)
+    expect(isPageEditPath(null)).toBe(false)
   })
 })
 
