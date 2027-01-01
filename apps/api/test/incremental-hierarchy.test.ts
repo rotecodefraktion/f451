@@ -97,10 +97,10 @@ describe.sequential('indexChangedFiles: pages that were not changed (hierarchy #
     return (await db.select().from(pages).where(and(eq(pages.id, pageId), eq(pages.ref, 'main'))))[0]!
   }
 
-  /** How many links to `kube` and how many broken links the stored HTML of a page holds. */
+  /** How many links to `kube` and how many links without a target the stored HTML of a page holds. */
   async function linksOf(pageId: string): Promise<{ kube: number; broken: number }> {
     const html = (await mainRow(pageId)).htmlRendered
-    return { kube: html.split(kubeHref).length - 1, broken: html.split('class="broken-link"').length - 1 }
+    return { kube: html.split(kubeHref).length - 1, broken: html.split('class="missing-page"').length - 1 }
   }
 
   async function edgeTarget(rawTarget: string): Promise<string | null | undefined> {

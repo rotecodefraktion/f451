@@ -41,6 +41,10 @@ links to it:
 [[getting-started|Getting started]]
 ```
 
+You can also link to a page that does not exist yet, by its future title:
+`[[Backup plan]]`. The reading view marks such a link with a dashed line. If you
+can write in the space, click it to create the page; the title is filled in.
+
 ## Callouts
 
 Callouts are GitHub-style alert blocks, available for **Note**, **Tip**,
