@@ -76,8 +76,9 @@ Strictly confidential pages are not shown as neighbours of other pages.
 ## Link report
 
 Choose **Link report** in the sidebar to see every unresolvable
-reference and relation in the current space in one list — broken
-wikilinks, links to pages that no longer exist, or relations pointing
-nowhere. Broken references are treated as data to clean up, not as
+reference and relation in the current space. **Not created yet** lists the
+pages that links ask for by title, the most wanted first. **Broken links**
+lists the rest per page: paths, files and page ids that lead nowhere.
+Broken references are treated as data to clean up, not as
 errors that block anything; if there is nothing to fix, the report says
 so plainly.

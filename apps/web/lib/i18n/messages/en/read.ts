@@ -84,6 +84,11 @@ export const read: Messages['read'] = {
     brokenLinks_one: 'One link on this page cannot be resolved',
     brokenLinks_other: '{count} links on this page cannot be resolved',
   },
+  // Title text of a link to a page that does not exist yet (`components/page-body.tsx`).
+  missingPage: {
+    create: 'Not created yet – create page',
+    hint: 'Not created yet',
+  },
   rail: {
     ariaLabel: 'Page information',
     toc: 'Table of contents',

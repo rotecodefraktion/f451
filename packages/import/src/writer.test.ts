@@ -316,6 +316,75 @@ describe('importTree', () => {
     expect(api.openDraft).not.toHaveBeenCalled()
   })
 
+  describe('replacing a page', () => {
+    const published = '---\nid: p-old\ntitle: Kept title\ntags:\n  - keep\n---\n\nold body\n'
+    const replace: ImportOptions = { ...OPTS, update: true, replace: true }
+    const clip = (id = 'p-old') => tree([node('c.html', 'Clip title', { markdown: 'new body', knownF451Id: id })])
+
+    function replaceApi() {
+      const api = fakeApi()
+      api.tree.mockResolvedValue([{ id: 'p-old', title: 'Kept title', path: 'a.md', archived: false, children: [] }])
+      api.openDraft.mockResolvedValue({ baseSha: 'sha-old', content: published })
+      return api
+    }
+
+    it('replaces only the body, through a draft and a review', async () => {
+      const api = replaceApi()
+
+      const report = await importTree(clip(), TARGET, api, replace, () => {})
+
+      expect(api.createPage).not.toHaveBeenCalled()
+      expect(api.raw).not.toHaveBeenCalled()
+      expect(putFor(api, 'p-old')).toBe(published.replace('old body\n', 'new body'))
+      expect(api.requestReview).toHaveBeenCalledWith('p-old')
+      expect(report.updated).toEqual([{ sourceId: 'c.html', title: 'Kept title', pageId: 'p-old' }])
+    })
+
+    it('skips a page with an open draft', async () => {
+      const api = replaceApi()
+      api.getDraft.mockResolvedValue({ baseSha: 's', content: published })
+
+      const report = await importTree(clip(), TARGET, api, replace, () => {})
+
+      expect(api.openDraft).not.toHaveBeenCalled()
+      expect(report.skipped).toEqual([expect.objectContaining({ pageId: 'p-old', reason: 'draft already open' })])
+    })
+
+    it('skips a page that only exists as a draft', async () => {
+      const api = replaceApi()
+      api.getDraft.mockResolvedValue({ baseSha: 's', content: published })
+
+      const report = await importTree(clip('p-draft'), TARGET, api, replace, () => {})
+
+      expect(api.createPage).not.toHaveBeenCalled()
+      expect(api.openDraft).not.toHaveBeenCalled()
+      expect(report.skipped).toEqual([expect.objectContaining({ pageId: 'p-draft', reason: 'draft already open' })])
+    })
+
+    it('fails when the page is not in the space, without creating one', async () => {
+      const api = replaceApi()
+
+      const report = await importTree(clip('p-gone'), TARGET, api, replace, () => {})
+
+      expect(api.createPage).not.toHaveBeenCalled()
+      expect(api.openDraft).not.toHaveBeenCalled()
+      expect(report.failed).toEqual([expect.objectContaining({ reason: expect.stringContaining('does not exist') })])
+    })
+
+    it.each([
+      ['two pages', tree([node('1', 'A', { knownF451Id: 'p-old' }), node('2', 'B')])],
+      ['no page', tree([])],
+    ])('fails for an upload with %s', async (_name, upload) => {
+      const api = replaceApi()
+
+      const report = await importTree(upload, TARGET, api, replace, () => {})
+
+      expect(api.createPage).not.toHaveBeenCalled()
+      expect(api.openDraft).not.toHaveBeenCalled()
+      expect(report.failed[0]?.reason).toContain('exactly one page')
+    })
+  })
+
   describe('existing page', () => {
     const existingRaw = [
       '---',

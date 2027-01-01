@@ -7,6 +7,7 @@ import type { SpaceConfig } from '../spaces/config.js'
 import {
   buildPageInfo,
   isPageFile,
+  pageAliases,
   readPageFileSafe,
   replaceEdgesForPage,
   upsertPage,
@@ -70,16 +71,77 @@ async function fetchLastAuthor(
   }
 }
 
+/** An outgoing `link` or `relation` edge, with the path of its source page. */
+interface EdgeTarget {
+  rawTarget: string
+  type: string
+  fromPath: string
+}
+
 /**
- * Inkrementelles Indexieren nach einem Push-Webhook (Plan Task 4). Liest NUR
- * die geänderten Dateien (nicht den ganzen Baum), aktualisiert Seiten/Kanten/
- * Suche, entfernt gelöschte Seiten (eingehende Kanten degradieren automatisch
- * zu Broken Links über `ON DELETE SET NULL`, siehe Schema) und versucht danach
- * alle Broken-Links des Space neu aufzulösen — eine neu gepushte Seite kann
- * damit alte kaputte Links heilen.
+ * Does the target of an edge differ between two states of the space? An edge does not
+ * store whether it was written as a wikilink or as a relative link, so a `link` edge
+ * counts as moved as soon as one of the two readings differs. At worst that renders a
+ * page once too often.
+ */
+function targetMoved(before: LinkResolver, after: LinkResolver, edge: EdgeTarget): boolean {
+  const { rawTarget, fromPath } = edge
+  if (edge.type === 'relation') return before.resolveRelation(rawTarget) !== after.resolveRelation(rawTarget)
+  return (['wikilink', 'relative'] as const).some(
+    (kind) => before.resolve(rawTarget, kind, fromPath) !== after.resolve(rawTarget, kind, fromPath),
+  )
+}
+
+/** Files read at the same time by `rerenderPages`. */
+const RERENDER_READS = 8
+
+/**
+ * Indexes pages again whose own file did not change, but a page they link to did: their
+ * stored HTML still holds the old link (or the broken-link span). Author and date of the
+ * last change stay as they are. A file that cannot be read is skipped (and logged); the
+ * page then keeps its old HTML until it is indexed again.
+ */
+async function rerenderPages(
+  deps: IncrementalDeps,
+  space: SpaceConfig,
+  ref: string,
+  sources: readonly { id: string; path: string }[],
+  resolver: LinkResolver,
+): Promise<void> {
+  // A release waits for this, and a popular topic can have many pages linking to it.
+  for (let start = 0; start < sources.length; start += RERENDER_READS) {
+    const batch = sources.slice(start, start + RERENDER_READS)
+    const files = await Promise.all(
+      batch.map(({ path }) => readPageFileSafe(deps.provider, space, path, ref, deps.logger, deps.counters)),
+    )
+    for (const [i, { id, path }] of batch.entries()) {
+      const file = files[i]
+      if (!file) continue
+      // The id of the existing row, also when the file no longer carries one (see the
+      // stable id in `indexChangedFiles`).
+      const info = { ...buildPageInfo(space.id, path, file.content, space.defaultLang, space.name), id }
+      await deps.db.transaction(async (tx) => {
+        const result = await upsertPage(tx, space.id, ref, info, resolver, {
+          lastBlobSha: file.sha,
+          keepUpdatedAt: true,
+        })
+        if (result.written) await replaceEdgesForPage(tx, info, resolver)
+      })
+    }
+  }
+}
+
+/**
+ * Incremental indexing after a push webhook. Reads the changed files (not the
+ * whole tree), updates pages, edges and search, and removes deleted pages
+ * (incoming edges become broken links through `ON DELETE SET NULL`, see the
+ * schema). Then it tries to resolve all broken links of the space again — a newly
+ * pushed page can heal old ones. Pages that were not pushed themselves but whose
+ * link targets moved are rendered again at the end (`rerenderPages`); they do not
+ * count in the report.
  *
- * Nur `index.md`-Pfade werden berücksichtigt (Task-3-Baustein `isPageFile`
- * wiederverwendet); alle anderen geänderten/entfernten Pfade werden ignoriert.
+ * Only `index.md` paths are considered (`isPageFile`); all other changed or
+ * removed paths are ignored.
  */
 export async function indexChangedFiles(
   deps: IncrementalDeps,
@@ -132,7 +194,7 @@ export async function indexChangedFiles(
   }
 
   const existingRows = await db
-    .select({ id: pages.id, path: pages.path, title: pages.title })
+    .select({ id: pages.id, path: pages.path, title: pages.title, aliases: pageAliases })
     .from(pages)
     .where(and(eq(pages.spaceId, space.id), eq(pages.ref, ref)))
 
@@ -167,13 +229,48 @@ export async function indexChangedFiles(
     if (!removedPageFiles.includes(row.path)) byPath.set(row.path, row)
   }
   for (const info of changedInfos) {
-    byPath.set(info.path, { id: info.id, path: info.path, title: info.title })
+    byPath.set(info.path, { id: info.id, path: info.path, title: info.title, aliases: info.aliases })
   }
   const resolver = new LinkResolver([...byPath.values()])
+  const previousResolver = new LinkResolver(existingRows)
 
   let brokenLinksHealed = 0
+  // Paths of the pages with a link whose target moves in this run.
+  const relinkedPaths = new Set<string>()
 
   await db.transaction(async (tx) => {
+    // Links to the removed and changed pages, read before the delete below sets the
+    // edges of the removed ones to null. Hierarchy edges are left out: they do not
+    // show in the HTML, and the hierarchy step below corrects them itself.
+    const touchedIds = [...new Set([...removedRows, ...changedInfos].map((p) => p.id))]
+    const inboundEdges =
+      touchedIds.length > 0
+        ? await tx
+            .select({
+              fromPageId: edges.fromPageId,
+              toPageId: edges.toPageId,
+              rawTarget: edges.rawTarget,
+              type: edges.type,
+              label: edges.label,
+              fromPath: pages.path,
+            })
+            .from(edges)
+            .innerJoin(pages, and(eq(edges.fromPageId, pages.id), eq(pages.ref, ref)))
+            .where(
+              and(
+                eq(pages.spaceId, space.id),
+                inArray(edges.toPageId, touchedIds),
+                inArray(edges.type, ['link', 'relation']),
+              ),
+            )
+        : []
+    const edgeKey = (e: { fromPageId: string; rawTarget: string; type: string; label: string }) =>
+      JSON.stringify([e.fromPageId, e.rawTarget, e.type, e.label])
+    const previousTarget = new Map(inboundEdges.map((e) => [edgeKey(e), e.toPageId]))
+    for (const edge of inboundEdges) {
+      if (targetMoved(previousResolver, resolver, edge)) relinkedPaths.add(edge.fromPath)
+    }
+
     if (removedRows.length > 0) {
       // ref-Filter (Fix Review-Befund 1, Task 2a-3): seit der Composite-PK-
       // Umstellung `(id, ref)` kann dieselbe `id` gleichzeitig als
@@ -240,7 +337,9 @@ export async function indexChangedFiles(
       }
     }
 
-    // --- Broken-Link-Heilung: alle Kanten mit toPageId IS NULL des Space ------
+    // --- Broken link healing: all edges of the space with toPageId IS NULL ----
+    // Joined with the main row only: edges exist for main alone, and a page with an
+    // open draft would otherwise come back twice, once with the path of its draft.
     const brokenRows = await tx
       .select({
         fromPageId: edges.fromPageId,
@@ -250,7 +349,7 @@ export async function indexChangedFiles(
         fromPath: pages.path,
       })
       .from(edges)
-      .innerJoin(pages, eq(edges.fromPageId, pages.id))
+      .innerJoin(pages, and(eq(edges.fromPageId, pages.id), eq(pages.ref, ref)))
       .where(and(eq(pages.spaceId, space.id), isNull(edges.toPageId)))
 
     for (const row of brokenRows) {
@@ -272,8 +371,29 @@ export async function indexChangedFiles(
           ),
         )
       brokenLinksHealed += 1
+      // No new HTML for an edge that is back at its previous target (a moved page is
+      // deleted and inserted under the same id), nor for one that resolved the same way
+      // before this run: `healBroken` takes some broken relative links for wikilinks,
+      // and their pages would be read again in every run.
+      if (
+        row.type !== 'hierarchy' &&
+        previousTarget.get(edgeKey(row)) !== healedId &&
+        targetMoved(previousResolver, resolver, row)
+      ) {
+        relinkedPaths.add(row.fromPath)
+      }
     }
   })
+
+  // Changed pages were rendered above; one that could not be read waits for the next run.
+  const changedPathSet = new Set(changedPageFiles)
+  await rerenderPages(
+    deps,
+    space,
+    ref,
+    existingRows.filter((r) => relinkedPaths.has(r.path) && !removedSet.has(r.path) && !changedPathSet.has(r.path)),
+    resolver,
+  )
 
   return {
     pagesUpdated: changedInfos.length,

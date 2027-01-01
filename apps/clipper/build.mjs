@@ -1,5 +1,6 @@
-// Builds the extension for both browsers from one source: dist/chrome,
-// dist/firefox and one ZIP of each. The two differ only in the manifest.
+// Builds the extension for all browsers from one source: dist/chrome, dist/firefox
+// and one ZIP of each, and dist/safari, which safari.mjs wraps into an app. They
+// differ only in the manifest.
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, sep } from 'node:path'
 import { Resvg } from '@resvg/resvg-js'
@@ -12,7 +13,7 @@ const READABILITY = 'node_modules/@mozilla/readability'
 // The release workflow sets the version from the tag.
 const version = process.env.CLIPPER_VERSION || JSON.parse(readFileSync('package.json', 'utf8')).version
 
-/** Path inside the extension -> content; the same for both browsers. */
+/** Path inside the extension -> content; the same for all browsers. */
 const files = {}
 
 const bundle = await build({
@@ -66,6 +67,10 @@ const targets = {
     // 128: first version with `optional_host_permissions`.
     browser_specific_settings: { gecko: { id: 'clipper@f451', strict_min_version: '128.0' } },
   },
+  safari: {
+    ...manifest,
+    background: { service_worker: 'background.js' },
+  },
 }
 
 rmSync('dist', { recursive: true, force: true })
@@ -76,5 +81,6 @@ for (const [browser, content] of Object.entries(targets)) {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, data)
   }
-  writeFileSync(`dist/f451-clipper-${browser}-${version}.zip`, zipSync(all))
+  // Safari installs an app, not a ZIP of the extension.
+  if (browser !== 'safari') writeFileSync(`dist/f451-clipper-${browser}-${version}.zip`, zipSync(all))
 }

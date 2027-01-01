@@ -8,6 +8,28 @@ with a new major version.
 
 ## [Unreleased]
 
+**Operators, after upgrading:** run `POST /admin/reindex` once (#205, #206).
+
+### Added
+- Links to pages that do not exist yet are no longer reported as errors (#205).
+  They are marked quietly in the text; for people who can write, a click opens
+  the new page dialog with the title filled in. The link report lists these
+  pages first, separate from links that are really broken.
+- Wikilinks and relations find a page by the `aliases` in its frontmatter (#206),
+  if no id, path or title matches. Search finds pages by alias too.
+- Web clipper: a clip can replace an existing page (#202). If there is already a
+  page with this title, "Take over as new version" makes the clip a draft of that
+  page and puts it to review. Title, tags, address and history stay.
+- The web clipper runs in Safari on macOS (#199), as an app that contains the
+  extension. The release builds, signs and notarises it once the Apple
+  certificate is set up; see `apps/clipper/README.md`.
+
+### Fixed
+- Links on other pages follow at once when a page is created, renamed or deleted.
+  They kept their old state in the reading view until the next full reindex.
+- Long requests such as `POST /admin/reindex` of a large space no longer end with
+  a 500 after 30 seconds when they go through the web app.
+
 ## [1.6.1] — 2027-01-01
 
 Fixes the page tree: large spaces and renaming in Safari. Updating is

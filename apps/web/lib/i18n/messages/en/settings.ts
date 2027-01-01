@@ -454,6 +454,13 @@ Once the colours are changed, set the thresholds to 4.5:1 for reading text, shor
     intro:
       'Unresolvable references and relations in this space. Broken references are data, not errors — this list is the working basis for cleaning up.',
     allResolvable: 'All references in this space are resolvable.',
+    missingHeading: 'Not created yet',
+    linkedFrom_one: 'linked from {count} page',
+    linkedFrom_other: 'linked from {count} pages',
+    more: 'and {count} more',
+    brokenHeading: 'Broken links',
+    link: 'Link',
+    relation: 'Relation “{label}”',
   },
   apiTokens: {
     heading: 'Personal access tokens',

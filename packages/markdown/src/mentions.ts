@@ -196,7 +196,9 @@ function htmlRuns(root: HNode): Run[] {
       run.text += ' '
       return
     }
-    const isBrokenLink = Array.isArray(props.className) && props.className.includes('broken-link')
+    const isBrokenLink =
+      Array.isArray(props.className) &&
+      (props.className.includes('broken-link') || props.className.includes('missing-page'))
     const inline = INLINE_TAGS.has(tag)
     if (!inline) flush()
     for (const child of node.children ?? []) {

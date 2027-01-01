@@ -50,7 +50,11 @@ export const clip = {
   openDraft: 'Entwurf im Review öffnen',
   failed: 'Der Entwurf konnte nicht angelegt werden.',
   exists:
-    'An dieser Stelle gibt es schon eine Seite oder einen Entwurf mit diesem Titel. Ändere im Formular den Titel oder wähle eine andere übergeordnete Seite. Soll die neue Fassung die alte ersetzen, lösche zuerst die alte Seite.',
+    'An dieser Stelle gibt es schon eine Seite oder einen Entwurf mit diesem Titel. Soll die neue Fassung die alte ersetzen, übernimm sie als neue Fassung: Sie geht als Entwurf ins Review, Adresse und Verlauf der Seite bleiben. Sonst ändere im Formular den Titel oder wähle eine andere übergeordnete Seite.',
+  replace: 'Als neue Fassung übernehmen',
+  draftOpen:
+    'Diese Seite hat schon einen offenen Entwurf, deshalb wurde nichts übernommen. Gib den Entwurf auf der Seite frei oder verwirf ihn und versuche es dann erneut.',
+  unchanged: 'Die Seite hat bereits diesen Inhalt — es wurde nichts verändert.',
   openExisting: 'Vorhandene Seite öffnen',
   back: 'Zurück zum Formular',
   errors: {

@@ -297,7 +297,7 @@ describe.sequential('indexSpace (Voll-Reindex)', () => {
     // HTML-Cache: aufgelöste Hrefs, Broken-Link-Markierung und Media-Pfad
     const home = (await db.select().from(pages).where(eq(pages.id, 'home')))[0]!
     expect(home.htmlRendered).toContain('/wiki/betrieb/deployment')
-    expect(home.htmlRendered).toContain('broken-link')
+    expect(home.htmlRendered).toContain('missing-page')
     const deployment = (await db.select().from(pages).where(eq(pages.id, 'deployment')))[0]!
     expect(deployment.htmlRendered).toContain('/wiki/betrieb/monitoring')
     expect(deployment.htmlRendered).toContain('/media/deployment/img/arch.png')

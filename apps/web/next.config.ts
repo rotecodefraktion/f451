@@ -2,6 +2,9 @@ import type { NextConfig } from 'next'
 
 const config: NextConfig = {
   output: 'standalone',
+  // The rewrites below give up after 30 s by default and answer 500 while the API goes
+  // on working. A full reindex of a space with 2,000 pages takes about two minutes.
+  experimental: { proxyTimeout: 15 * 60_000 },
   // Der draw.io-Embed-iframe lädt unter `/drawio/?embed=1` (Trailing Slash NÖTIG:
   // draw.io referenziert seine Assets RELATIV — `js/main.js` etc. — die nur mit
   // Trailing Slash unter `/drawio/…` bleiben und so vom `/drawio`-Rewrite erfasst

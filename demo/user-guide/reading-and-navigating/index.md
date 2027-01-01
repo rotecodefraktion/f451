@@ -96,6 +96,9 @@ aliases: [K8s, Kube]
 
 Titles and aliases need at least three characters.
 
+Links use these names too: `[[K8s]]` leads to this page, unless another page has
+exactly that title.
+
 ## Page status
 
 A page you are reading can be in one of four states, shown as a badge:

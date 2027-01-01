@@ -139,7 +139,9 @@ const fileImportSchema = {
 } as const
 
 /** `POST /api/spaces/:space/import/file` takes the ZIP in this multipart field;
- *  the text fields are `format`, `parentId`, `update`, `release`, `dryRun`. */
+ *  the text fields are `format`, `parentId`, `update`, `release`, `dryRun` and
+ *  `replacePageId` (`html` without `release`: the upload's one page becomes a
+ *  new version of that page). */
 const FILE_FIELD = 'file'
 const OFFICE_EXTENSION_LIST: readonly string[] = Object.values(OFFICE_EXTENSIONS).flat()
 
@@ -384,6 +386,10 @@ export function registerImportJobRoutes(app: FastifyInstance, deps: ImportJobsDe
               return badRequest(held, 'update, release and dryRun must be "true" or "false".')
             }
             const parentId = fields.parentId ? fields.parentId : undefined
+            const replacePageId = fields.replacePageId ? fields.replacePageId : undefined
+            if (replacePageId && (format !== 'html' || release)) {
+              return badRequest(held, 'replacePageId is only valid for format "html" without release.')
+            }
             let text: Partial<WordOptions> = {}
             if (format === 'office') {
               const parsed = parseWordOptions(fields, split)
@@ -432,6 +438,7 @@ export function registerImportJobRoutes(app: FastifyInstance, deps: ImportJobsDe
                   : {}),
                 cleanup: () => deps.tempFiles.remove(tempFile),
                 ...(parentId ? { parentId } : {}),
+                ...(replacePageId ? { replacePageId } : {}),
                 update,
                 release,
                 dryRun,

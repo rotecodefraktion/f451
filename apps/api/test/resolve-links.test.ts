@@ -52,6 +52,44 @@ describe('LinkResolver: wikilink by page id', () => {
   })
 })
 
+describe('LinkResolver: aliases', () => {
+  const kube = { id: 'kube', path: 'ops/kubernetes/index.md', title: 'Kubernetes', aliases: ['K8s', ' Kube '] }
+
+  it('resolves wikilinks and relations by alias, ignoring case and outer spaces', () => {
+    const resolver = new LinkResolver([kube])
+    expect(resolver.resolve('k8s', 'wikilink', 'x/index.md')).toBe('kube')
+    expect(resolver.resolve('Kube#Setup', 'wikilink', 'x/index.md')).toBe('kube')
+    expect(resolver.resolveRelation('K8S')).toBe('kube')
+    expect(resolver.healBroken('K8s', 'link', 'x/index.md')).toBe('kube')
+  })
+
+  it('does not resolve relative links by alias', () => {
+    expect(new LinkResolver([kube]).resolve('K8s', 'relative', 'x/index.md')).toBeNull()
+  })
+
+  it('prefers id, path and title of another page over an alias', () => {
+    const resolver = new LinkResolver([
+      { ...kube, aliases: ['by-id', 'by-path', 'By title'] },
+      { id: 'by-id', path: 'long/path/of/the/first/index.md', title: 'One' },
+      { id: 'two', path: 'by-path/index.md', title: 'Two' },
+      { id: 'three', path: 'long/path/of/the/third/index.md', title: 'By title' },
+    ])
+    for (const [target, id] of [['by-id', 'by-id'], ['by-path', 'two'], ['by title', 'three']] as const) {
+      expect(resolver.resolve(target, 'wikilink', 'x/index.md')).toBe(id)
+      expect(resolver.resolveRelation(target)).toBe(id)
+    }
+  })
+
+  it('breaks ties like titles: shortest path, then alphabetical, in any input order', () => {
+    const long = { id: 'long', path: 'ops/legacy/index.md', title: 'Long', aliases: ['K8s'] }
+    const b = { id: 'b', path: 'bbb/index.md', title: 'B', aliases: ['K8s'] }
+    const a = { id: 'a', path: 'aaa/index.md', title: 'A', aliases: ['k8s'] }
+    for (const pages of [[long, b, a], [a, b, long], [b, long, a]]) {
+      expect(new LinkResolver(pages).resolve('K8s', 'wikilink', 'x/index.md')).toBe('a')
+    }
+  })
+})
+
 describe('buildResolveImage', () => {
   // Bug (Live-Betrieb): Seiten ohne explizite Frontmatter-`id` bekommen die
   // Fallback-Id `path:<space>/<datei>` (siehe `index-space.ts`, Formel

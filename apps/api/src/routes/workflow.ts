@@ -20,7 +20,7 @@ import { directoryOf } from '../drafts/create-page.js'
 import { isUnderSourceDir } from '../drafts/move-page.js'
 import { locks, pages, pageVersions } from '../db/schema.js'
 import { indexChangedFiles } from '../indexer/incremental.js'
-import { isPageFile } from '../indexer/index-space.js'
+import { isPageFile, pageAliases } from '../indexer/index-space.js'
 import { buildResolveImage, buildResolveLink, LinkResolver, type ResolvablePage } from '../indexer/resolve-links.js'
 import { loadMetadataSchema } from '../spaces/metadata-schema.js'
 import { classificationViolationInMarkdown, classificationViolationReply } from '../spaces/classification.js'
@@ -247,20 +247,17 @@ export function isTolerableApproveError(err: unknown): boolean {
 }
 
 /**
- * Baut den Space-weiten `LinkResolver` für `diffMarkdown` (GET /review, Finding 2 Fix-
- * Runde 1) — EXAKT wie der Indexer (`indexSpace`/`upsertPage`) die Resolver-Menge
- * baut, hier auf den DB-Index statt auf frisch gelesene Repo-Dateien gestützt (der
- * Diff selbst liest main/Draft-Inhalt direkt vom Provider, siehe Kommentar oben in
- * diff.ts — der Resolver braucht dafür nur Id/Pfad/Titel ALLER Seiten des Space, nicht
- * deren Inhalt). Nimmt BEWUSST beide Refs (`main` UND `draft`) mit Dedupe auf `id`,
- * main-Zeile gewinnt bei einem Konflikt: eine ganz neue Seite existiert bis zu ihrem
- * ersten Merge nur als `ref='draft'`-Zeile — ohne sie mit aufzunehmen würde ein
- * Wikilink im Diff auf eine solche Draft-only-Seite fälschlich als `broken-link`
- * erscheinen, obwohl das Merge-Ziel sie sehr wohl kennt.
+ * Builds the space-wide `LinkResolver` for `diffMarkdown` (GET /review) over the same
+ * pages as the indexer (`indexSpace`/`upsertPage`), but from the database index instead
+ * of freshly read files: it only needs id, path, title and aliases of ALL pages of the
+ * space, not their content. Takes both refs (`main` AND `draft`) on purpose, one row per
+ * `id`, the main row wins: until its first merge a new page exists only as a
+ * `ref='draft'` row — without it a wikilink to such a page would show up as
+ * `broken-link` in the diff although the merge target knows it.
  */
 export async function buildSpaceLinkResolver(db: DraftsDeps['db'], spaceId: string): Promise<LinkResolver> {
   const rows = await db
-    .select({ id: pages.id, path: pages.path, title: pages.title, ref: pages.ref })
+    .select({ id: pages.id, path: pages.path, title: pages.title, aliases: pageAliases, ref: pages.ref })
     .from(pages)
     .where(and(eq(pages.spaceId, spaceId), inArray(pages.ref, ['main', 'draft'])))
 
@@ -268,12 +265,12 @@ export async function buildSpaceLinkResolver(db: DraftsDeps['db'], spaceId: stri
   const seen = new Set<string>()
   for (const row of rows) {
     if (row.ref !== 'main') continue
-    resolverPages.push({ id: row.id, path: row.path, title: row.title })
+    resolverPages.push({ id: row.id, path: row.path, title: row.title, aliases: row.aliases })
     seen.add(row.id)
   }
   for (const row of rows) {
     if (row.ref === 'main' || seen.has(row.id)) continue
-    resolverPages.push({ id: row.id, path: row.path, title: row.title })
+    resolverPages.push({ id: row.id, path: row.path, title: row.title, aliases: row.aliases })
     seen.add(row.id)
   }
   return new LinkResolver(resolverPages)

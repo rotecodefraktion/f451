@@ -48,7 +48,11 @@ export const clip: Messages['clip'] = {
   openDraft: 'Open draft in review',
   failed: 'The draft could not be created.',
   exists:
-    'There is already a page or draft with this title in this place. Change the title in the form or choose another parent page. If the new version is to replace the old one, delete the old page first.',
+    'There is already a page or draft with this title in this place. If the new version is to replace the old one, take it over as a new version: it goes to review as a draft, and the page keeps its address and history. Otherwise change the title in the form or choose another parent page.',
+  replace: 'Take over as new version',
+  draftOpen:
+    'This page already has an open draft, so nothing was taken over. Release or discard that draft on the page, then try again.',
+  unchanged: 'The page already has this content — nothing was changed.',
   openExisting: 'Open existing page',
   back: 'Back to the form',
   errors: {

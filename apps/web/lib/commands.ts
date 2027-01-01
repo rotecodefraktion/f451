@@ -13,6 +13,12 @@ import { wikiGraphHref, wikiImportHref, wikiReviewsHref, wikiSpaceHref } from '.
  *  (`components/new-page-button.tsx`), which lives in the page tree. */
 export const OPEN_NEW_PAGE_EVENT = 'f451:open-new-page'
 
+/** Optional `detail` of {@link OPEN_NEW_PAGE_EVENT}. */
+export interface OpenNewPageDetail {
+  /** Fills the title field. */
+  title: string
+}
+
 /** At most this many commands above the page results. */
 export const COMMAND_LIMIT = 5
 
