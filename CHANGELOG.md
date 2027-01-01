@@ -8,6 +8,11 @@ with a new major version.
 
 ## [Unreleased]
 
+### Fixed
+- Pages of a large space load again. The page tree carried a hidden list of all
+  pages for every page; with 2,000 pages a single view was 490 MB and took more
+  than 40 seconds. It is now 5.5 MB and 0.6 seconds.
+
 ## [1.6.0] — 2026-12-31
 
 Unlinked mentions, a document outline across subpages, a web clipper for the

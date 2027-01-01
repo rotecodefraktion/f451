@@ -1,9 +1,11 @@
 import { defineConfig } from 'vitest/config'
 
-// Unit-Tests nur für serverseitige Logik in lib/ (kein React/DOM in Phase 1e Task 1).
+// Logic in lib/, and the server-rendered markup of single components. No DOM.
 export default defineConfig({
+  // tsconfig keeps JSX for Next.js; here it has to be compiled.
+  oxc: { jsx: { runtime: 'automatic' } },
   test: {
     environment: 'node',
-    include: ['lib/**/*.test.ts'],
+    include: ['lib/**/*.test.ts', 'components/**/*.test.ts'],
   },
 })
