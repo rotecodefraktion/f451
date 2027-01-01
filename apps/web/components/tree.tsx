@@ -61,14 +61,10 @@ const CARET_ICON = (
  * Mehraufwand möglich und folgt demselben Muster wie `app/theme-toggle.tsx`
  * und `components/account-menu.tsx`.
  *
- * Auf-/Zuklappen nutzt natives `<details>`/`<summary>`; geöffnet ist per
- * Default jeder Knoten mit Kindern. Welche Knoten AKTUELL offen sind, hält
- * `components/tree-expansion.tsx` (Logik in `lib/tree-expansion.ts`) — bis
- * dahin stand `open` fest auf `true`, wodurch der vom Nutzer zugeklappte Ast
- * bei jedem Seitenwechsel wieder aufsprang (die Baum-Links sind gewöhnliche
- * `<a href>`, jeder Klick ist ein voller Seitenaufbau). Ein Klick auf den Link
- * stoppt die Event-Propagation, damit derselbe Klick nicht zugleich das
- * umgebende `<summary>` toggelt.
+ * Opening and closing uses native `<details>`/`<summary>`; which nodes are open
+ * is kept by `components/tree-expansion.tsx` (logic in
+ * `lib/tree-expansion.ts`). A click on a link stops the event propagation so
+ * that the same click does not also toggle the surrounding `<summary>`.
  */
 /** Flacht den Baum für den Ziel-Parent-Picker im Verschieben-Dialog
  *  (`tree-node-actions.tsx`) — derselbe Baum, den `Tree` ohnehin schon

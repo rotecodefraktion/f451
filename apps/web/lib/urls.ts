@@ -281,6 +281,11 @@ export function wikiPageEditHref(space: string, pageId: string): string {
   return `${wikiPageHref(space, pageId)}/edit`
 }
 
+/** Whether a pathname (as `usePathname()` returns it) is the editor of a page. */
+export function isPageEditPath(pathname: string | null): boolean {
+  return /^\/wiki\/[^/]+\/[^/]+\/edit$/.test(pathname ?? '')
+}
+
 /**
  * Href der Review-Ansicht einer Wiki-Seite (Phase 2d Task 6), z. B.
  * `wikiPageReviewHref('demo', 'p-overview')` → `/wiki/demo/p-overview/review`.
