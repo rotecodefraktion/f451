@@ -86,6 +86,16 @@ export function mergeIntoExisting(
   return join(data, p.body)
 }
 
+/** `existing` with another body; the frontmatter stays as it is written. */
+export function replaceBody(existing: string, body: string): string {
+  const { yaml } = split(existing)
+  return yaml ? `---\n${yaml}\n---\n\n${body}` : body
+}
+
+export function sameBody(existing: string, body: string): boolean {
+  return split(existing).body === body
+}
+
 /** True if `existing` already has exactly this title, body, these tags and (if
  *  given) these aliases, i.e. an update would change nothing the import owns. With `origin`, a
  *  source block that lacks an origin counts as a change: `mergeIntoExisting`

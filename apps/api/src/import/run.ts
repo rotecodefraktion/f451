@@ -96,6 +96,8 @@ export interface FileImportParams {
   update: boolean
   release: boolean
   dryRun: boolean
+  /** The upload's one page becomes a new version of this page (`html` only). */
+  replacePageId?: string
 }
 
 export interface ExportParams extends RunCommon {
@@ -251,7 +253,7 @@ export function importRun(deps: RunDeps, p: ImportParams): JobRun {
 async function writeTree(
   tree: ImportTree,
   f451: F451Api,
-  p: { space: string; parentId?: string; update: boolean; release: boolean; dryRun: boolean; origin?: string },
+  p: { space: string; parentId?: string; update: boolean; release: boolean; dryRun: boolean; origin?: string; replace?: boolean },
   signal: AbortSignal,
   progress: JobProgress,
   existing?: ExistingScan,
@@ -265,6 +267,7 @@ async function writeTree(
       release: p.release,
       dryRun: p.dryRun,
       signal,
+      ...(p.replace ? { replace: true } : {}),
       ...(p.origin ? { origin: p.origin } : {}),
       ...(existing ? { existing } : {}),
     },
@@ -329,6 +332,11 @@ export function fileImportRun(deps: RunDeps, p: FileImportParams): JobRun {
               : p.format === 'html'
                 ? await loadHtmlTree(p.source)
                 : await loadMarkdownFolderTree(p.source)
+        }
+        if (p.replacePageId) {
+          // The writer refuses a tree with more or less than this one page.
+          if (tree.root[0]) tree.root[0].knownF451Id = p.replacePageId
+          return writeTree(tree, f451, { ...p, update: true, replace: true }, signal, progress)
         }
         return writeTree(tree, f451, p, signal, progress, scan)
       })

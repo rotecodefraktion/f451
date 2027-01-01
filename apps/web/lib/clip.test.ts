@@ -243,7 +243,14 @@ describe('clipOutcome', () => {
     expect(clipOutcome(view([{ status: 'failed', title: 'A', reason: '409: exists', existingId: 'p-b' }]))).toEqual({
       kind: 'exists',
       href: '/wiki/demo/p-b/review',
+      pageId: 'p-b',
     })
+  })
+
+  it('tells an open draft and unchanged content apart from a new draft', () => {
+    const skipped = (reason: string) => view([{ status: 'skipped', title: 'A', pageId: 'p-a', link: 'page', reason }])
+    expect(clipOutcome(skipped('draft already open'))).toEqual({ kind: 'draft-open', href: '/wiki/demo/p-a/review' })
+    expect(clipOutcome(skipped('unchanged'))).toEqual({ kind: 'unchanged', href: '/wiki/demo/p-a' })
   })
 
   it('is failed when the page failed, although the job is done', () => {

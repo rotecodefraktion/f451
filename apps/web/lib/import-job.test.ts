@@ -209,6 +209,12 @@ describe('fileImportForm', () => {
     expect(idPatternValid('###')).toBe(false)
   })
 
+  it('sends the page to replace only when there is one', () => {
+    const form = fileImportForm(new Blob(['zip']), 'x.zip', { ...opts, format: 'html', replacePageId: 'p-a' })
+    expect(form.get('replacePageId')).toBe('p-a')
+    expect(fileImportForm(new Blob(['zip']), 'x.zip', opts).has('replacePageId')).toBe(false)
+  })
+
   it('leaves out an empty parent', () => {
     const form = fileImportForm(new Blob(['zip']), 'x.zip', { ...opts, parentId: '  ' })
     expect(form.has('parentId')).toBe(false)

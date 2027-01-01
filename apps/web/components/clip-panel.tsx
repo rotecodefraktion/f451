@@ -222,9 +222,14 @@ function ClipItem({ received, target, onSignedOut }: ClipItemProps) {
     setPanel((prev) => (prev.kind === 'running' && prev.jobId === jobId ? nextState(prev, poll) : prev))
   })
 
-  async function onCreate(event: FormEvent) {
+  function onCreate(event: FormEvent) {
     event.preventDefault()
-    if (target.kind !== 'ready' || !space || starting) return
+    if (space) void send(space)
+  }
+
+  /** Uploads the clip to `into`; with `replacePageId` as a new version of that page. */
+  async function send(into: string, replacePageId?: string) {
+    if (target.kind !== 'ready' || starting) return
     const pageTitle = title.trim()
     if (!pageTitle) {
       setError(t('clip.errors.missingTitle'))
@@ -245,12 +250,14 @@ function ClipItem({ received, target, onSignedOut }: ClipItemProps) {
       }
       const form = fileImportForm(zip.blob, zip.name, {
         format: 'html',
-        parentId,
+        // A replaced page keeps its place.
+        parentId: replacePageId ? '' : parentId,
         update: false,
         release: false,
         dryRun: false,
+        ...(replacePageId ? { replacePageId } : {}),
       })
-      const r = await apiCall(apiSpaceFileImportPath(space), { method: 'POST', body: form })
+      const r = await apiCall(apiSpaceFileImportPath(into), { method: 'POST', body: form })
       const errorKey = startErrorKey(r.status)
       if (r.status === 202 && typeof r.body.jobId === 'string') {
         setPanel({ kind: 'running', jobId: r.body.jobId, view: null })
@@ -297,11 +304,32 @@ function ClipItem({ received, target, onSignedOut }: ClipItemProps) {
         ) : outcome.kind === 'exists' ? (
           <div className="callout warn import-notice" role="alert">
             <p>{t('clip.exists')}</p>
+            {error && <p>{error}</p>}
             <div className="btn-row">
+              <button
+                type="button"
+                className="btn"
+                disabled={starting || target.kind !== 'ready'}
+                onClick={() => void send(panel.view.space, outcome.pageId)}
+              >
+                {starting ? t('clip.creating') : t('clip.replace')}
+              </button>
               <button type="button" className="btn primary" onClick={() => setPanel({ kind: 'form' })}>
                 {t('clip.back')}
               </button>
               {/* In a new tab: the clip only exists in this one. */}
+              <a className="btn" href={outcome.href} target="_blank" rel="noopener">
+                {t('clip.openExisting')}
+              </a>
+            </div>
+          </div>
+        ) : outcome.kind === 'draft-open' || outcome.kind === 'unchanged' ? (
+          <div className="callout warn import-notice" role="alert">
+            <p>{t(outcome.kind === 'unchanged' ? 'clip.unchanged' : 'clip.draftOpen')}</p>
+            <div className="btn-row">
+              <button type="button" className="btn primary" onClick={() => setPanel({ kind: 'form' })}>
+                {t('clip.back')}
+              </button>
               <a className="btn" href={outcome.href} target="_blank" rel="noopener">
                 {t('clip.openExisting')}
               </a>
