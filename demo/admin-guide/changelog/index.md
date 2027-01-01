@@ -16,6 +16,18 @@ what to do after an upgrade; how to upgrade is described in
 > This page is generated from [CHANGELOG.md](https://github.com/rotecodefraktion/f451/blob/main/CHANGELOG.md)
 > in the f451 repository. Changes belong there.
 
+## Unreleased
+
+**Operators, after upgrading:** run `POST /admin/reindex` once ([#205](https://github.com/rotecodefraktion/f451/issues/205), [#206](https://github.com/rotecodefraktion/f451/issues/206)).
+
+**Added**
+- Wikilinks and relations find a page by the `aliases` in its frontmatter ([#206](https://github.com/rotecodefraktion/f451/issues/206)),
+  if no id, path or title matches. Search finds pages by alias too.
+
+**Fixed**
+- Links on other pages follow at once when a page is created, renamed or deleted.
+  They kept their old state in the reading view until the next full reindex.
+
 ## 1.6.1 — 2027-01-01
 
 Fixes the page tree: large spaces and renaming in Safari. Updating is

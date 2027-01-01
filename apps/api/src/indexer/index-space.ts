@@ -89,9 +89,14 @@ export interface PageInfo {
   links: ExtractedLink[]
   relations: Record<string, string[]>
   tags: string[]
+  aliases: string[]
   raw: string
   errorStatus: 'parse_error' | null
 }
+
+/** The `aliases` of an already indexed page, read from its `frontmatter` column
+ *  (`[]` when it has none) — for building a `LinkResolver` from database rows. */
+export const pageAliases = sql<string[]>`coalesce(${pages.frontmatter}->'aliases', '[]'::jsonb)`
 
 /** Postgres-Textsuch-Konfiguration aus der Seiten-Sprache (Plan Global Constraints). */
 export function tsConfig(lang: string): 'german' | 'english' | 'simple' {
@@ -208,6 +213,7 @@ export function buildPageInfo(
     links: parsed.links,
     relations: parsed.frontmatter.relations,
     tags: parsed.frontmatter.tags,
+    aliases: parsed.frontmatter.aliases ?? [],
     raw,
     errorStatus,
   }
@@ -295,6 +301,9 @@ export interface UpsertPageOptions {
    * stillschweigend (Spec-Vorgabe Phase 3.3).
    */
   orderKey?: number | null
+  /** Leave `pages.updatedAt` of an existing row as it is (default false): the page is
+   *  only rendered again because a link target moved, its content did not change. */
+  keepUpdatedAt?: boolean
 }
 
 /** Ergebnis eines `upsertPage`-Aufrufs. `written: false` (Issue #7) heißt: die
@@ -400,7 +409,7 @@ export async function upsertPage(
         lang: p.lang,
         archived: p.archived,
         errorStatus: p.errorStatus,
-        updatedAt: now,
+        updatedAt: opts?.keepUpdatedAt ? sql`${pages.updatedAt}` : now,
         // `opts.lastAuthor === undefined` (Voll-Reindex, s. `UpsertPageOptions`-
         // Kommentar): Spalte per Selbst-Referenz unangetastet lassen (Postgres
         // liest den Ausdruck rechts gegen die BESTEHENDE Zeile vor dem Update)
@@ -447,11 +456,13 @@ export async function upsertPage(
   // UPDATE aber nicht) — genau der stille Verlust, den die Draft-Indexierung
   // laut Plan Global Constraints ausschließen muss.
   const config = tsConfig(p.lang)
+  // Aliases are names of the page like its title: same weight, and found by prefix too.
+  const names = [p.title, ...p.aliases].join(' ')
   await tx.execute(sql`
     update pages set search_vector =
-      setweight(to_tsvector(${config}::regconfig, ${p.title}), 'A') ||
+      setweight(to_tsvector(${config}::regconfig, ${names}), 'A') ||
       setweight(to_tsvector(${config}::regconfig, ${plain}), 'B') ||
-      setweight(to_tsvector('simple'::regconfig, ${`${p.title} ${plain}`}), 'C')
+      setweight(to_tsvector('simple'::regconfig, ${`${names} ${plain}`}), 'C')
     where id = ${p.id} and ref = ${ref}
   `)
 
@@ -626,7 +637,7 @@ export async function indexSpace(
   let resolverPages: readonly ResolvablePage[] = pageInfos
   if (ioSkippedPaths.length > 0) {
     const existingSkipped = await db
-      .select({ id: pages.id, path: pages.path, title: pages.title })
+      .select({ id: pages.id, path: pages.path, title: pages.title, aliases: pageAliases })
       .from(pages)
       .where(
         and(eq(pages.spaceId, space.id), eq(pages.ref, ref), inArray(pages.path, ioSkippedPaths)),

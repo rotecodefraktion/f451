@@ -10,6 +10,8 @@ export interface ResolvablePage {
   id: string
   path: string
   title: string
+  /** Further names from the frontmatter list `aliases`. */
+  aliases?: string[]
 }
 
 /** Entfernt einen `#anchor`-Suffix von einem Linkziel. */
@@ -18,46 +20,49 @@ function stripAnchor(target: string): string {
   return hash === -1 ? target : target.slice(0, hash)
 }
 
-/** Tie-Break bei mehreren Seiten mit demselben Titel (F3): kürzester Pfad
- *  gewinnt, bei gleicher Länge alphabetisch. Deterministisch unabhängig von
- *  der Reihenfolge, in der Seiten eingesammelt wurden. */
-function isBetterTitleMatch(candidate: ResolvablePage, current: ResolvablePage): boolean {
-  if (candidate.path.length !== current.path.length) {
-    return candidate.path.length < current.path.length
-  }
-  return candidate.path < current.path
+/** Enters `page` under `name` (case-insensitive, trimmed). When several pages share a
+ *  title or an alias (F3), the shortest path wins, then the alphabetically first —
+ *  independent of the order in which the pages were collected. */
+function addName(names: Map<string, ResolvablePage>, name: string, page: ResolvablePage): void {
+  const key = name.trim().toLowerCase()
+  if (key.length === 0) return
+  const current = names.get(key)
+  const wins =
+    !current
+    || page.path.length < current.path.length
+    || (page.path.length === current.path.length && page.path < current.path)
+  if (wins) names.set(key, page)
 }
 
 /**
- * Link-Auflöser über die Menge aller Seiten eines Space (Zwei-Pass-Indexierung:
- * erst alle Seiten sammeln, dann hiermit Kanten auflösen).
+ * Link resolver over all pages of a space (two-pass indexing: collect all pages
+ * first, then resolve the edges with this).
  *
- * Auflösungsregeln (Plan Task 3):
- * - Wikilink: Pfad-Match auf `<ziel>/index.md` ODER Titel-Match (case-insensitive).
- * - Relativer Link: Normalisierung relativ zum Verzeichnis der Quellseite.
- * - Relation (Frontmatter): Match auf Seiten-Id, sonst Pfad, sonst Titel.
- * - Nicht auflösbar → null (Broken Link).
+ * Rules:
+ * - Wikilink and frontmatter relation: page id, then path (`<target>/index.md`), then
+ *   title, then alias. Title and alias ignore case.
+ * - Relative link: normalized against the directory of the source page.
+ * - Not resolvable → null (broken link).
  */
 export class LinkResolver {
   readonly #byPath = new Map<string, string>()
-  readonly #byTitle = new Map<string, string>()
+  readonly #byTitle = new Map<string, ResolvablePage>()
+  readonly #byAlias = new Map<string, ResolvablePage>()
   readonly #ids = new Set<string>()
 
   constructor(pages: readonly ResolvablePage[]) {
-    // Titel-Kollisionen deterministisch auflösen (F3): der kürzeste Pfad gewinnt,
-    // bei Gleichstand alphabetisch — unabhängig von der Eingabereihenfolge (im
-    // Gegensatz zu "erster Treffer gewinnt", das von der Baum-/Provider-Reihenfolge
-    // abhängt und damit nicht zwingend stabil ist).
-    const titleWinner = new Map<string, ResolvablePage>()
     for (const page of pages) {
       this.#byPath.set(page.path, page.id)
       this.#ids.add(page.id)
-      const key = page.title.trim().toLowerCase()
-      if (key.length === 0) continue
-      const current = titleWinner.get(key)
-      if (!current || isBetterTitleMatch(page, current)) titleWinner.set(key, page)
+      addName(this.#byTitle, page.title, page)
+      for (const alias of page.aliases ?? []) addName(this.#byAlias, alias, page)
     }
-    for (const [key, page] of titleWinner) this.#byTitle.set(key, page.id)
+  }
+
+  /** Title first: an alias never takes a link away from the page that has this title. */
+  #resolveName(target: string): string | null {
+    const key = target.toLowerCase()
+    return (this.#byTitle.get(key) ?? this.#byAlias.get(key))?.id ?? null
   }
 
   /**
@@ -74,16 +79,14 @@ export class LinkResolver {
     const target = stripAnchor(rawTarget).trim()
     if (target.length === 0) return null
     // The page id first: the editor stores ids in wikilinks (user guide, "Wikilinks"),
-    // and only root-level pages have a path equal to their id. Then path, then title.
+    // and only root-level pages have a path equal to their id. Then path, title, alias.
     if (this.#ids.has(target)) return target
     const cleaned = trimEndChars(target.replace(/^\.?\//, ''), '/')
     const pathKey = cleaned.endsWith('/index.md') || cleaned === 'index.md'
       ? cleaned
       : `${cleaned}/index.md`
     const byPath = this.#byPath.get(pathKey)
-    if (byPath) return byPath
-    const byTitle = this.#byTitle.get(target.toLowerCase())
-    return byTitle ?? null
+    return byPath ?? this.#resolveName(target)
   }
 
   #resolveRelative(rawTarget: string, sourcePath: string): string | null {
@@ -101,16 +104,15 @@ export class LinkResolver {
   }
 
   /**
-   * Löst eine Relation aus dem Frontmatter zu einer Seiten-Id auf. Relations
-   * verweisen typischerweise auf Seiten-Ids, fallweise auf Pfade oder Titel.
+   * Resolves a frontmatter relation to a page id. Relations usually name page
+   * ids, sometimes paths, titles or aliases.
    */
   resolveRelation(rawTarget: string): string | null {
     const target = rawTarget.trim()
     if (target.length === 0) return null
     if (this.#ids.has(target)) return target
     const asPath = this.#byPath.get(`${trimEndChars(target, '/')}/index.md`)
-    if (asPath) return asPath
-    return this.#byTitle.get(target.toLowerCase()) ?? null
+    return asPath ?? this.#resolveName(target)
   }
 
   /**
