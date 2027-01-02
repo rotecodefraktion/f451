@@ -24,7 +24,7 @@ const bundle = await build({
   // Not minified: the stores review the code, and functions injected into a tab
   // travel as their source text.
   minify: false,
-  target: ['chrome110', 'firefox128'],
+  target: ['chrome110', 'firefox140'],
   outdir: 'dist',
   write: false,
   logLevel: 'info',
@@ -64,8 +64,16 @@ const targets = {
     ...manifest,
     // Firefox runs the background as an event page, not as a service worker.
     background: { scripts: ['background.js'] },
-    // 128: first version with `optional_host_permissions`.
-    browser_specific_settings: { gecko: { id: 'clipper@f451', strict_min_version: '128.0' } },
+    browser_specific_settings: {
+      gecko: {
+        id: 'clipper@f451',
+        // 140: first version that shows the data declaration below on installing.
+        // Older ones would need a consent page of our own.
+        strict_min_version: '140.0',
+        // Mozilla counts the hand-over to the user's own f451 as transmission, too.
+        data_collection_permissions: { required: ['websiteContent', 'browsingActivity'] },
+      },
+    },
   },
   safari: {
     ...manifest,
