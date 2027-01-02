@@ -16,6 +16,13 @@ what to do after an upgrade; how to upgrade is described in
 > This page is generated from [CHANGELOG.md](https://github.com/rotecodefraktion/f451/blob/main/CHANGELOG.md)
 > in the f451 repository. Changes belong there.
 
+## Unreleased
+
+**Changed**
+- Web clipper: the Firefox package declares which data leaves the browser, as
+  Mozilla requires for signing: content and address of the clipped page, sent to
+  your own f451. It now needs Firefox 140 or later.
+
 ## 1.6.3 — 2027-01-01
 
 Reviews no longer disappear when they are requested right after discarding the
