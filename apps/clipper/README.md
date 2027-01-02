@@ -90,6 +90,8 @@ Browser pages, extension stores, PDF files and local files cannot be clipped; a 
 
 ## What leaves the browser
 
+The privacy policy for the stores is [PRIVACY.md](PRIVACY.md); keep both in step.
+
 - Title, address, content and images of the clipped page go to the f451 tab, and nowhere else. They
   reach the f451 server when you create the draft.
 - The images are requested again from the hosts the page takes them from: from the page's own
