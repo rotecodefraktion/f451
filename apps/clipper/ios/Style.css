@@ -1,0 +1,68 @@
+:root {
+    color-scheme: light dark;
+    font: -apple-system-body;
+    line-height: 1.45;
+}
+
+body {
+    margin: 0;
+    padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+}
+
+main {
+    max-width: 34rem;
+    margin: 0 auto;
+}
+
+html[lang="de"] main[lang="en"],
+html[lang="en"] main[lang="de"] {
+    display: none;
+}
+
+h1 {
+    font: -apple-system-title1;
+    font-weight: 700;
+    margin: 16px 0 4px;
+}
+
+h2 {
+    font: -apple-system-headline;
+    margin: 28px 0 8px;
+}
+
+ol {
+    padding-left: 1.4em;
+}
+
+li {
+    margin-bottom: 14px;
+}
+
+a {
+    color: #c8102e;
+}
+
+.button {
+    display: block;
+    width: fit-content;
+    margin-top: 10px;
+    padding: 12px 20px;
+    border-radius: 12px;
+    background: #c8102e;
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 28px;
+    margin-top: 32px;
+}
+
+@media (prefers-color-scheme: dark) {
+    a:not(.button) {
+        color: #ff6b7d;
+    }
+}

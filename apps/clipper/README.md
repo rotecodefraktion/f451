@@ -1,6 +1,6 @@
 # @f451/clipper
 
-Browser extension for Chrome, Edge (110 or later), Firefox (140 or later) and Safari on macOS 13 or later. It hands the current
+Browser extension for Chrome, Edge (110 or later), Firefox (140 or later) and Safari on macOS 13, iOS 18, iPadOS 18 or later. It hands the current
 page, or the selected part of it, to the page `/clip` of your f451 (1.6 or later). There you choose
 space and parent page and create the draft with your normal session; the extension has no token and
 creates nothing itself.
@@ -62,6 +62,21 @@ everyone is signed and notarised by `release.yml` on a version tag. That takes, 
    secrets `APPLE_CERTIFICATE_P12` (base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_NOTARY_KEY_P8`,
    `APPLE_NOTARY_KEY_ID` and `APPLE_NOTARY_ISSUER_ID`.
 4. The repository variable `APPLE_TEAM_ID`. Without it the release leaves the Safari app out.
+
+### iPhone and iPad
+
+The same extension in an app of its own, which shows how to switch it on (`ios/`). On the iPhone the
+clipper is in the page menu next to the address, on the iPad behind the puzzle piece.
+
+```
+node safari.mjs --ios                                # dist/ios-app/build, for the simulator
+APPLE_TEAM_ID=… node safari.mjs --ios --release      # signed .ipa in dist/ios-app/export
+APPLE_TEAM_ID=… node safari.mjs --ios --upload       # sends it to App Store Connect
+```
+
+The last two need an Xcode that is signed in to the team, and a release version of Xcode: Apple
+refuses apps built with a beta. `--upload` also needs the app's entry in App Store Connect (My Apps >
+"+" > New App). The release workflow does not do this yet.
 
 ## Use
 

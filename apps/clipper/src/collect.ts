@@ -35,7 +35,8 @@ globalThis.f451Collect = async (marker) => {
     return {
       status: 'ok',
       title: shownTitle(videoId) || video.title,
-      address: location.href,
+      // Without playlist and tracking, and on a phone not the mobile page.
+      address: watchAddress(videoId),
       origin: location.origin,
       html: videoHtml(video, navigator.language),
       images: [],

@@ -161,15 +161,13 @@ async function setBadge(tabId: number, text: string): Promise<void> {
 }
 
 /** A badge alone is easily missed, and on the pages concerned the extension
- *  cannot show anything itself; hence a small window. */
+ *  cannot show anything itself; hence a small window, or a tab on iOS, where
+ *  Safari has no windows to create. */
 async function showNotice(tabId: number, notice: Notice): Promise<void> {
   await chrome.action.setBadgeBackgroundColor({ tabId, color: '#c8102e' }).catch(() => {})
   await setBadge(tabId, '!')
   await chrome.action.setTitle({ tabId, title: chrome.i18n.getMessage(NOTICES[notice]) }).catch(() => {})
-  await chrome.windows.create({
-    url: chrome.runtime.getURL(`notice.html?notice=${notice}`),
-    type: 'popup',
-    width: 460,
-    height: 220,
-  })
+  const url = chrome.runtime.getURL(`notice.html?notice=${notice}`)
+  if (chrome.windows?.create) await chrome.windows.create({ url, type: 'popup', width: 460, height: 220 })
+  else await chrome.tabs.create({ url })
 }

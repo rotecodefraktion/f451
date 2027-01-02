@@ -28,6 +28,7 @@
   "imagesTitle": { "message": "Images from other websites" },
   "imagesHint": { "message": "Many pages load their images from another host. To take those along, the extension needs access to all websites. It uses it only to load the images of a page you clip. Without it these images become links." },
   "imagesSafari": { "message": "Safari asks for each website. To allow all of them: Safari > Settings > Extensions > f451 Clipper, then \"Always Allow on Every Website…\"." },
+  "imagesIos": { "message": "Safari asks for each website. To allow all of them: Settings > Apps > Safari > Extensions > f451 Web Clipper, then set \"Other Websites\" to \"Allow\"." },
   "imagesAllow": { "message": "Allow images from all websites" },
   "imagesWithdraw": { "message": "Withdraw permission" },
   "imagesAllowed": { "message": "Allowed: images from other websites are taken along." },
