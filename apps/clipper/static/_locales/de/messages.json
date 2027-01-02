@@ -28,6 +28,7 @@
   "imagesTitle": { "message": "Bilder von anderen Websites" },
   "imagesHint": { "message": "Viele Seiten laden ihre Bilder von einem anderen Server. Um sie mitzunehmen, braucht die Erweiterung Zugriff auf alle Websites. Sie nutzt ihn nur, um die Bilder einer Seite zu laden, die du übernimmst. Ohne ihn werden diese Bilder zu Links." },
   "imagesSafari": { "message": "Safari fragt für jede Website einzeln. Um alle zu erlauben: Safari > Einstellungen > Erweiterungen > f451 Clipper, dort „Auf allen Websites immer erlauben …“." },
+  "imagesIos": { "message": "Safari fragt für jede Website einzeln. Um alle zu erlauben: Einstellungen > Apps > Safari > Erweiterungen > f451 Web Clipper, dort „Andere Websites“ auf „Erlauben“ stellen." },
   "imagesAllow": { "message": "Bilder von allen Websites erlauben" },
   "imagesWithdraw": { "message": "Erlaubnis zurücknehmen" },
   "imagesAllowed": { "message": "Erlaubt: Bilder von anderen Websites werden mitgenommen." },

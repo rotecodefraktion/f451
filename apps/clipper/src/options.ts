@@ -23,6 +23,8 @@ let presetLoad = 0
 
 /** Safari asks for each website and ignores a request for all of them. */
 const IS_SAFARI = chrome.runtime.getURL('').startsWith('safari-web-extension:')
+/** Safari on iPad calls itself a Mac, but no Mac has a touchscreen. */
+const IS_IOS = IS_SAFARI && navigator.maxTouchPoints > 0
 
 form.addEventListener('submit', (event) => {
   event.preventDefault()
@@ -157,7 +159,7 @@ async function showSavedAddress(): Promise<void> {
 localisePage()
 if (IS_SAFARI) {
   imagesToggle.hidden = true
-  document.querySelector<HTMLElement>('#images-safari')!.hidden = false
+  document.querySelector<HTMLElement>(IS_IOS ? '#images-ios' : '#images-safari')!.hidden = false
 }
 showSavedAddress().then(showPreset).catch(console.error)
 showImagePermission().catch(console.error)

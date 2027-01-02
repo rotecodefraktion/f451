@@ -89,6 +89,41 @@ describe('readVideo', () => {
     )
   })
 
+  it('reads the page for phones, which puts the data differently', () => {
+    const shown = 'Der „Titel“ \\ Teil 1'
+    const page = {
+      playerOverlays: {
+        playerOverlayRenderer: {
+          videoDetails: { playerOverlayVideoDetailsRenderer: { title: { runs: [{ text: shown }] } } },
+        },
+      },
+      engagementPanels: [
+        { engagementPanelSectionListRenderer: {} },
+        {
+          engagementPanelSectionListRenderer: {
+            content: {
+              structuredDescriptionContentRenderer: {
+                items: [
+                  {},
+                  { expandableVideoDescriptionBodyRenderer: { attributedDescriptionBodyText: { content: 'Zeile 1\nZeile "2"' } } },
+                ],
+              },
+            },
+          },
+        },
+      ],
+    }
+    const text = JSON.stringify(page)
+      .replaceAll('\\', '\\\\')
+      .replace(/[{}"[\]]/g, (c) => `\\x${c.charCodeAt(0).toString(16)}`)
+    const video = readVideo(
+      `<script>var ytInitialPlayerResponse = null;//# sourceURL=x.js</script>
+       <script>var ytInitialData = '${text}';</script>${source(DATA)}`,
+      ID,
+    )
+    expect(video).toMatchObject({ title: shown, channel: 'Some Channel', description: 'Zeile 1\nZeile "2"' })
+  })
+
   it('refuses another video and pages without one', () => {
     expect(readVideo(source(DATA), 'xxxxxxxxxxx')).toBeUndefined()
     expect(readVideo('<p>Before you continue</p>', ID)).toBeUndefined()

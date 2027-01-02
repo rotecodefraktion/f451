@@ -18,10 +18,20 @@ what to do after an upgrade; how to upgrade is described in
 
 ## Unreleased
 
+**Added**
+- Web clipper for Safari on iPhone and iPad (iOS 18 or later), in an app that
+  shows how to switch it on. Not in the App Store yet.
+
 **Changed**
 - Web clipper: the Firefox package declares which data leaves the browser, as
   Mozilla requires for signing: content and address of the clipped page, sent to
   your own f451. It now needs Firefox 140 or later.
+- Web clipper: the source of a clipped YouTube video is its plain address,
+  without playlist and tracking.
+
+**Fixed**
+- Web clipper: clips of YouTube's mobile page have the channel, date, length and
+  chapter links, like those of the normal page.
 
 ## 1.6.3 — 2027-01-01
 

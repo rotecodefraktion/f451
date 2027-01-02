@@ -66,11 +66,33 @@ interface PlayerData {
 
 interface PageData {
   contents?: { twoColumnWatchNextResults?: { results?: { results?: { contents?: PageSection[] } } } }
+  // The page for phones has the texts only in these two.
+  playerOverlays?: {
+    playerOverlayRenderer?: { videoDetails?: { playerOverlayVideoDetailsRenderer?: { title?: TitleText } } }
+  }
+  engagementPanels?: {
+    engagementPanelSectionListRenderer?: {
+      content?: {
+        structuredDescriptionContentRenderer?: {
+          items?: { expandableVideoDescriptionBodyRenderer?: { attributedDescriptionBodyText?: LinkedText } }[]
+        }
+      }
+    }
+  }[]
 }
 
 interface PageSection {
-  videoPrimaryInfoRenderer?: { title?: { runs?: { text?: string }[] } }
-  videoSecondaryInfoRenderer?: { attributedDescription?: { content?: string; commandRuns?: LinkRun[] } }
+  videoPrimaryInfoRenderer?: { title?: TitleText }
+  videoSecondaryInfoRenderer?: { attributedDescription?: LinkedText }
+}
+
+interface TitleText {
+  runs?: { text?: string }[]
+}
+
+interface LinkedText {
+  content?: string
+  commandRuns?: LinkRun[]
 }
 
 interface LinkRun {
@@ -81,9 +103,18 @@ interface LinkRun {
 
 function shownTexts(data: PageData | undefined): { title?: string; description?: string } {
   const sections = data?.contents?.twoColumnWatchNextResults?.results?.results?.contents ?? []
-  const title = sections.find((section) => section.videoPrimaryInfoRenderer)?.videoPrimaryInfoRenderer?.title
-  const description = sections.find((section) => section.videoSecondaryInfoRenderer)?.videoSecondaryInfoRenderer
-    ?.attributedDescription
+  const title =
+    sections.find((section) => section.videoPrimaryInfoRenderer)?.videoPrimaryInfoRenderer?.title ??
+    data?.playerOverlays?.playerOverlayRenderer?.videoDetails?.playerOverlayVideoDetailsRenderer?.title
+  const description =
+    sections.find((section) => section.videoSecondaryInfoRenderer)?.videoSecondaryInfoRenderer
+      ?.attributedDescription ??
+    data?.engagementPanels
+      ?.flatMap((panel) =>
+        panel.engagementPanelSectionListRenderer?.content?.structuredDescriptionContentRenderer?.items ?? [],
+      )
+      .find((item) => item.expandableVideoDescriptionBodyRenderer)?.expandableVideoDescriptionBodyRenderer
+      ?.attributedDescriptionBodyText
   return {
     title: title?.runs?.map((run) => run.text ?? '').join(''),
     description:
@@ -117,19 +148,31 @@ function linkedAddress(target: string): string {
   return url.href
 }
 
+/** The page for phones first sets the player's data to `null`, and has the
+ *  page's data as a string. */
 function scriptData<T>(source: string, name: string): T | undefined {
   const start = source.indexOf(name)
   if (start === -1) return undefined
-  const script = source.slice(start + name.length, source.indexOf('</script>', start))
+  const from = start + name.length
+  const script = source.slice(from, source.indexOf('</script>', from))
+  if (script.startsWith('null')) return scriptData(source.slice(from), name)
+  const text = script.startsWith("'") ? unescaped(script.slice(1, script.indexOf("';"))) : script
   // Sometimes more statements follow the object.
-  for (const end of [script.lastIndexOf('}'), script.indexOf('};')]) {
+  for (const end of [text.lastIndexOf('}'), text.indexOf('};')]) {
     try {
-      return JSON.parse(script.slice(0, end + 1)) as T
+      return JSON.parse(text.slice(0, end + 1)) as T
     } catch {
       // Try the next end.
     }
   }
   return undefined
+}
+
+/** The value of a JavaScript string that escapes with `\x22` and `\\`. */
+function unescaped(text: string): string {
+  return text.replace(/\\(?:x([0-9a-f]{2})|(.))/gi, (_, hex?: string, other?: string) =>
+    hex ? String.fromCharCode(parseInt(hex, 16)) : (other ?? ''),
+  )
 }
 
 /** The player, as f451 recognises it. */
